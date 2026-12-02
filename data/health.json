@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-11-26",
+  "lastUpdated": "2026-12-02",
   "units": {
     "weight": "lb"
   },
@@ -2018,6 +2018,111 @@
       "cardioMinutes": null,
       "cardioNote": "",
       "notes": ""
+    },
+    {
+      "date": "2026-11-23",
+      "day": "Mon",
+      "cals": 2469,
+      "protein": 228,
+      "carbs": 240,
+      "fat": 77,
+      "weight": 206.7,
+      "steps": 15535,
+      "workout": "Lee - Legs A",
+      "cardio": false,
+      "cardioMinutes": null,
+      "cardioNote": "",
+      "notes": ""
+    },
+    {
+      "date": "2026-11-24",
+      "day": "Tue",
+      "cals": 3168,
+      "protein": 257,
+      "carbs": 347,
+      "fat": 93,
+      "weight": 204.7,
+      "steps": 17154,
+      "workout": "Lee - Push",
+      "cardio": true,
+      "cardioMinutes": 30,
+      "cardioNote": "30",
+      "notes": ""
+    },
+    {
+      "date": "2026-11-25",
+      "day": "Wed",
+      "cals": 3147,
+      "protein": 208,
+      "carbs": 353,
+      "fat": 110,
+      "weight": 203.7,
+      "steps": 14740,
+      "workout": "Lee - Pull",
+      "cardio": true,
+      "cardioMinutes": 30,
+      "cardioNote": "30",
+      "notes": ""
+    },
+    {
+      "date": "2026-11-26",
+      "day": "Thu",
+      "cals": null,
+      "protein": null,
+      "carbs": null,
+      "fat": null,
+      "weight": 204.8,
+      "steps": 24978,
+      "workout": "",
+      "cardio": true,
+      "cardioMinutes": 30,
+      "cardioNote": "30",
+      "notes": "Thanksgiving"
+    },
+    {
+      "date": "2026-11-27",
+      "day": "Fri",
+      "cals": null,
+      "protein": null,
+      "carbs": null,
+      "fat": null,
+      "weight": 206.7,
+      "steps": 19958,
+      "workout": "Lee - Legs B",
+      "cardio": false,
+      "cardioMinutes": null,
+      "cardioNote": "",
+      "notes": "Thanksgiving"
+    },
+    {
+      "date": "2026-11-28",
+      "day": "Sat",
+      "cals": 3042,
+      "protein": 217,
+      "carbs": 282,
+      "fat": 127,
+      "weight": 206.7,
+      "steps": 21419,
+      "workout": "Lee - Upper",
+      "cardio": false,
+      "cardioMinutes": null,
+      "cardioNote": "",
+      "notes": ""
+    },
+    {
+      "date": "2026-11-29",
+      "day": "Sun",
+      "cals": 2843,
+      "protein": 140,
+      "carbs": 305,
+      "fat": 114,
+      "weight": 207,
+      "steps": 12660,
+      "workout": "",
+      "cardio": false,
+      "cardioMinutes": null,
+      "cardioNote": "",
+      "notes": "Jags Game"
     }
   ]
 }
