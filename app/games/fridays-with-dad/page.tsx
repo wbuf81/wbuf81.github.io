@@ -36,6 +36,9 @@ export const metadata: Metadata = {
 
 const DIR = '/games/fridays-with-dad';
 
+/** The trailer print's caption, right-hand side: its length. Set it whenever a new cut is copied in. */
+const TRAILER_LENGTH = '63 seconds, with sound';
+
 // Every picture here is the Game Boy Color's 160x144 at 4x.
 function ShotPrint({ shot, at }: { shot: Shot; at: number }) {
   return <GameShot shot={shot} at={at} dir={DIR} gbc />;
@@ -134,7 +137,46 @@ const KEPT: Shot[] = [
     file: 'summary.png', caption: ['Round summary', '79, seven over'],
     alt: 'The card at the end of 18 at Marsh Landing: total 79, seven over, best a birdie on 11. Jeff averaged 80 in 2025: 1 better! Wes 98.',
   },
-  { file: 'ending-sunset.png', caption: ['The ending', 'For Dad'], alt: 'The ending: a sunset. For Dad. I love you. Below it I ask: Wanna go get lunch? Yes or no.' },
+  { file: 'memory-card-typed.png', caption: ['A Memory', 'Typed out'], alt: 'The same Memory typed out: 26 September 2025 hole by hole, Jeff and Wes, the birdies circled. Jeff: 1 birdie. Wes: 2 birdies.' },
+];
+
+/** Each course's ending: its name, and the pages that tell its story (Wes, 2 Dec 2026: "show the secret endings at each course"). */
+const ENDINGS: { id: string; course: string; shots: Shot[] }[] = [
+  {
+    id: "marsh", course: "Marsh Landing",
+    shots: [
+      { file: "ending-marsh-1.png", caption: ["Marsh Landing", "For Dad"], alt: "The first page: Dad and me walking up the fairway into the sunset, a duck crossing the sun. For Dad. I love you." },
+      { file: "ending-marsh-2.png", caption: ["Marsh Landing", "Lunch?"], alt: "Over the sunset, my portrait and my question: Wanna go get lunch? Yes or no, with yes picked." },
+      { file: "ending-marsh-3.png", caption: ["Marsh Landing", "Dad at lunch"], alt: "Dad and me at a table at the Sierra Grille, chips and drinks between us. Dad: Think they have the whole enchilada today?" },
+      { file: "ending-marsh-4.png", caption: ["Marsh Landing", "The end"], alt: "The last page: Dad in his cap and me in front of a pond and a flag. Fridays with Dad. The end. Love, Wes. Christmas 2026." },
+    ],
+  },
+  {
+    id: "rcd", course: "Royal County Down",
+    shots: [
+      { file: "ending-rcd-picture.png", caption: ["Royal County Down", "The links"], alt: "The Royal County Down picture: a green among the dunes and the gorse, a bunker in front, the mountains and the sea behind" },
+      { file: "ending-rcd-3.png", caption: ["Royal County Down", "Dad, page 1"], alt: "The links at Royal County Down. Dad: Remember what my caddie said?" },
+      { file: "ending-rcd-4.png", caption: ["Royal County Down", "Dad, page 2"], alt: "The links at Royal County Down. Dad: \"Leave her lie, laddie. She's dead.\"" },
+    ],
+  },
+  {
+    id: "sawgrass", course: "TPC Sawgrass",
+    shots: [
+      { file: "ending-sawgrass-3.png", caption: ["TPC Sawgrass", "Dad, page 1"], alt: "Four golfers arm in arm in front of the clubhouse at TPC Sawgrass. Dad: Remember playing here with Len Mattiace?" },
+      { file: "ending-sawgrass-4.png", caption: ["TPC Sawgrass", "Dad, page 2"], alt: "The four golfers at TPC Sawgrass. Dad: Your shoes fell apart and he drove you to the" },
+      { file: "ending-sawgrass-5.png", caption: ["TPC Sawgrass", "Dad, page 3"], alt: "The four golfers at TPC Sawgrass. Dad: cart barn to cut them up." },
+      { file: "ending-sawgrass-6.png", caption: ["TPC Sawgrass", "Dad, page 4"], alt: "The four golfers at TPC Sawgrass. Dad: Josh and I are still laughing." },
+    ],
+  },
+  {
+    id: "pebble", course: "Pebble Beach",
+    shots: [
+      { file: "ending-pebble-picture.png", caption: ["Pebble Beach", "The picture"], alt: "The Pebble Beach picture: a young Dad in a red shirt with Mom and a small child, cypresses, a green and the sea behind them" },
+      { file: "ending-pebble-3.png", caption: ["Pebble Beach", "Dad, page 1"], alt: "The family at Pebble Beach. Dad: I played here all the time in the 70s." },
+      { file: "ending-pebble-4.png", caption: ["Pebble Beach", "Dad, page 2"], alt: "The family at Pebble Beach. Dad: That was California. Mom, me, and" },
+      { file: "ending-pebble-5.png", caption: ["Pebble Beach", "Dad, page 3"], alt: "The family at Pebble Beach. Dad: In '79 your sister Amber." },
+    ],
+  },
 ];
 
 const HOOD: [string, string][] = [
@@ -166,7 +208,8 @@ export default function FridaysWithDadPage() {
   const coursesAt = erasAt + ERAS.length;
   const waysAt = coursesAt + COURSES.length;
   const keptAt = waysAt + WAYS.length;
-  const hoodAt = keptAt + KEPT.length;
+  const endingsAt = keptAt + KEPT.length;
+  const hoodAt = endingsAt + ENDINGS.reduce((n, e) => n + e.shots.length, 0);
 
   return (
     <>
@@ -191,7 +234,7 @@ export default function FridaysWithDadPage() {
               caption={
                 <>
                   <span>Trailer</span>
-                  <span>60 seconds, with sound</span>
+                  <span>{TRAILER_LENGTH}</span>
                 </>
               }
             >
@@ -283,13 +326,33 @@ export default function FridaysWithDadPage() {
               and each of the others opens when you beat its best score over 18 at Marsh Landing. The Trophy Case has
               his 1998 club championship trophy and keepsakes from his holes in one, and a shelf of trophies won in
               the game that fills up as you play. Records keeps the best scores on every course and recent rounds as
-              full scorecards. Finish a first 18 and the game ends with a note from me.
+              full scorecards.
             </p>
             <div className="gm-grid">
               {KEPT.map((s, i) => (
                 <ShotPrint key={s.file} shot={s} at={keptAt + i} />
               ))}
             </div>
+          </Section>
+
+          <Section id="endings-h" title="Four endings">
+            <p className="gnote">
+              The first time you finish 18 holes, the game ends: a sunset, For Dad, I love you, and me asking whether
+              he wants to go get lunch. Say yes and the ending turns to the course you just played, with a picture and
+              a few lines from Dad, each from a real story. Only that one plays by itself. After it, Options gains Watch
+              ending, which plays the ending of whichever course is picked, so the other three are there to be found.
+              The sunset and the last page are the same at every course.
+            </p>
+            {ENDINGS.map((e, j) => (
+              <section className="gm-ending" key={e.id} aria-labelledby={`end-${e.id}`}>
+                <h3 id={`end-${e.id}`}>{e.course}</h3>
+                <div className="gm-grid four">
+                  {e.shots.map((s, i) => (
+                    <ShotPrint key={s.file} shot={s} at={endingsAt + ENDINGS.slice(0, j).reduce((n, x) => n + x.shots.length, 0) + i} />
+                  ))}
+                </div>
+              </section>
+            ))}
           </Section>
 
           <Section id="hood-h" title="Under the hood">

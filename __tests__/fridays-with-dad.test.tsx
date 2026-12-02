@@ -52,7 +52,7 @@ test('the trailer file is there', () => {
 test('every screenshot is the Game Boy Color’s screen at 4x, lazy, described, not a link, and its file exists', () => {
   const { container } = render(<FridaysPage />);
   const imgs = Array.from(container.querySelectorAll('main img'));
-  expect(imgs.length).toBeGreaterThanOrEqual(30);
+  expect(imgs.length).toBe(47);
   for (const img of imgs) {
     const src = img.getAttribute('src')!;
     expect(src).toMatch(new RegExp(`^/games/${SLUG}/[a-z0-9-]+\\.png$`));
@@ -83,6 +83,24 @@ test('the copy, the metadata and the held entry name the Game Boy Color only', (
     expect(w).not.toMatch(/mgba|libtonc|arm gnu/i);
   }
   expect(main.textContent).toMatch(/Game Boy Color/);
+});
+
+// Wes, 2 Dec 2026: "can you update the trailer and the page to show the secret endings at each course ?"
+test('the four endings: a group per course, each with its own pictures, none shown twice', () => {
+  const { container } = render(<FridaysPage />);
+  const section = screen.getByRole('heading', { level: 2, name: 'Four endings' }).closest('section')!;
+  const groups = Array.from(section.querySelectorAll('.gm-ending'));
+  expect(groups.map((g) => g.querySelector('h3')!.textContent)).toEqual(['Marsh Landing', 'Royal County Down', 'TPC Sawgrass', 'Pebble Beach']);
+  const ids = ['marsh', 'rcd', 'sawgrass', 'pebble'];
+  groups.forEach((g, i) => {
+    const srcs = Array.from(g.querySelectorAll('img')).map((img) => img.getAttribute('src')!);
+    expect(srcs.length).toBeGreaterThanOrEqual(3);
+    for (const src of srcs) expect(path.basename(src)).toMatch(new RegExp(`^ending-${ids[i]}-`));
+  });
+  const all = Array.from(container.querySelectorAll('main img')).map((img) => img.getAttribute('src'));
+  const endings = all.filter((src) => /\/ending-/.test(src!));
+  expect(new Set(endings).size).toBe(endings.length);
+  expect(all).not.toContain(`/games/${SLUG}/ending-sunset.png`);
 });
 
 // The page itself, not the shared footer, whose Connect column links Wes's GitHub profile on every page.

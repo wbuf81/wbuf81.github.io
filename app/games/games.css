@@ -42,6 +42,11 @@
 
 .wb .gm-built { margin-top: 14px; }
 
+/* The endings: a group per course, its name over a row of prints. */
+.wb .gm-ending { margin-top: 34px; }
+.wb .gm-ending h3 { font: 600 20px/1.15 var(--serif); margin: 0; color: var(--ink); }
+.wb .gm-ending .gm-grid { margin-top: 18px; }
+
 /* The closing note: a card, not a link. */
 .wb .card.gm-note { margin-top: 52px; max-width: 640px; }
 .wb .gm-note h2 { font: 600 18px/1.25 var(--serif); margin: 0 0 6px; color: var(--ink); }

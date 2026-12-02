@@ -13,6 +13,10 @@ published**.
   "Two versions" section pairing Color and Advance screens; it was removed with this call, along with the Advance's
   hardware notes and toolchain chips.
 
+- 2 Dec 2026: "can you update the trailer and the page to show the secret endings at each course ?". The page gained
+  "Four endings" (below). Because he asked for them, the Marsh Landing lunch ending is shown though it names the
+  restaurant, and the endings' people are named as the game names them.
+
 ## Hidden
 
 - The homepage entry is written and waiting in `HELD_GAMES` (`lib/projects.ts`): key `fridays`, badge `Private build`,
@@ -39,15 +43,46 @@ published**.
 - **Mom's scenes are in** (`hat`, `mom-greeting`, `mom-offer`): on the Color they are her portrait and her words on a
   page of their own, with no course map and no hole number. (The Advance version's drinks scene is drawn over the course
   map with the family's house on it; that kind of picture never goes on the page.)
-- **The lunch ending is out** (`ending`, `ending-picture`): it names the restaurant. The sunset page ("For Dad. I love
-  you.") is used.
+- **The lunch ending** was first left out because it names the restaurant; since Wes asked for the endings it is in, in
+  the Marsh Landing group (see Four endings). The sunset page moved there from Things we kept, which took the typed
+  Memory (`memory-card-typed`) in its place.
 - The scanned Memory (`memory-card`) shows the front nine only, with "Jeff" and "Wes" in their own hands and no
   signature, so it is used. The Memories list shows other players by first name and one by initial (as the game
   stores them); no surname.
 - `golfer-dad` is the same picture as `era-today` on the Color, so it is used once, under Dad through the years.
-- `menu`, `cel-birdie`, `cel-eagle`, `cel-bogey`, `hat-reply`, `memory-card-typed`, `hole-card-pebble-7` were not needed.
+- `menu`, `cel-birdie`, `cel-eagle`, `cel-bogey`, `hat-reply`, `hole-card-pebble-7` were not needed.
 - "The Bard Invitational" (the game's name for a full 18) appears on the round page; it is Wes's own surname, already the
   site's name.
+
+## Four endings
+
+Section after Things we kept, h2 "Four endings", an h3 and a row of prints (`.gm-ending`, `.gm-grid.four`) per course.
+How they are reached, from `build/site/shots-gbc/ENDINGS.txt` and `src/flow/flow_round.c`, `src/ui/ui_menu.c`: the first
+finished 18-hole round plays the ending of its course, once per cartridge; then Options gains Watch ending, which plays
+the ending of the course loaded (the last picked or played). The other three are therefore found, not given: "secret"
+is fair, but the page says "there to be found". Every ending opens on the same sunset (FOR DAD. / I LOVE YOU.) and
+Wes's question (WANNA GO GET LUNCH?); YES leads to the course's picture and Dad's pages, then the same THE END page.
+
+Paragraph: "The first time you finish 18 holes, the game ends: a sunset, For Dad, I love you, and me asking whether he
+wants to go get lunch. Say yes and the ending turns to the course you just played, with a picture and a few lines from
+Dad, each from a real story. Only that one plays by itself. After it, Options gains Watch ending, which plays the ending
+of whichever course is picked, so the other three are there to be found. The sunset and the last page are the same at
+every course."
+
+Prints (the screens' text, " / " a line break):
+- Marsh Landing: the sunset (FOR DAD. / I LOVE YOU.); WES: WANNA GO / GET LUNCH? / YES NO; the Sierra Grille, DAD: THINK
+  THEY HAVE / THE WHOLE / ENCHILADA TODAY?; FRIDAYS WITH DAD / THE END / LOVE, WES / CHRISTMAS 2026.
+- Royal County Down: the links picture; DAD: REMEMBER WHAT / MY CADDIE SAID?; DAD: "LEAVE HER LIE, / LADDIE. / SHE'S DEAD."
+- TPC Sawgrass: DAD: REMEMBER PLAYING / HERE WITH LEN / MATTIACE?; YOUR SHOES FELL / APART AND HE / DROVE YOU TO THE;
+  CART BARN TO CUT / THEM UP.; JOSH AND I ARE / STILL LAUGHING. (The picture of four golfers is behind each page, so the
+  bare picture is not repeated.)
+- Pebble Beach: the picture (a young Dad, Mom and a small child); DAD: I PLAYED HERE / ALL THE TIME / IN THE 70S.; THAT
+  WAS / CALIFORNIA. / MOM, ME, AND; IN '79 YOUR / SISTER AMBER.
+
+Not used: the bare Marsh Landing and TPC Sawgrass pictures (each is behind its own pages), the repeated sunset, question
+and THE END pages of the other three courses, and the NO path ("OK. NEXT FRIDAY THEN.", not captured).
+
+The trailer's caption reads from `TRAILER_LENGTH` at the top of the page.
 
 ## Copy
 
