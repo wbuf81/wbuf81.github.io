@@ -1,9 +1,8 @@
-import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { Nav } from '../../components/Nav';
 import Footer from '../../components/Footer';
 import Print from '../../components/home/Print';
-import { placement } from '@/lib/projects';
+import { ShotPrint as GameShot, Section, type Shot } from '../shared';
 import '../games.css';
 
 /*
@@ -25,12 +24,6 @@ export const metadata: Metadata = {
 };
 
 const DIR = '/games/con-air';
-
-interface Shot {
-  file: string;
-  caption: [string, string];
-  alt: string;
-}
 
 const STORY: Shot[] = [
   { file: 'story-1-city.png', caption: ['Intro', '1 of 6'], alt: 'A full moon over a city skyline. Caption: Jacksonville. A long time ago.' },
@@ -105,36 +98,8 @@ const HOOD_SHOTS: Shot[] = [
 
 const BUILT_WITH = ['C', 'libtonc', 'Arm GNU Toolchain', 'mGBA', 'Python', 'ffmpeg'];
 
-// A screenshot as a taped print, not a link. The width and height keep its 3:2 room while it loads; games.css
-// sets the height back to auto so the attribute never stretches it.
 function ShotPrint({ shot, at }: { shot: Shot; at: number }) {
-  const { tilt, tapes } = placement(at);
-  return (
-    <Print
-      tilt={tilt}
-      tapes={tapes}
-      caption={
-        <>
-          <span>{shot.caption[0]}</span>
-          <span>{shot.caption[1]}</span>
-        </>
-      }
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are served as they are */}
-      <img className="ph shot" src={`${DIR}/${shot.file}`} alt={shot.alt} width={960} height={640} loading="lazy" />
-    </Print>
-  );
-}
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section className="sec" aria-labelledby={id}>
-      <div className="sec-h">
-        <h2 id={id}>{title}</h2>
-      </div>
-      {children}
-    </section>
-  );
+  return <GameShot shot={shot} at={at} dir={DIR} />;
 }
 
 export default function ConAirPage() {

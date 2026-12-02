@@ -291,6 +291,29 @@ export const GAMES: Project[] = [
   },
 ];
 
+/**
+ * Games that are finished but not on the site yet, held back until the day they are published (CLAUDE.md › Games I've
+ * made). Nothing in the app reads this list, so a held game has no tile, no highlights card and no count; its page
+ * builds and deploys, but nothing links to it. Publishing is moving the entry to the top of GAMES with that day's
+ * `added`, and asking Wes about the highlights row.
+ *
+ * Fridays with Dad is a Christmas present for Wes's dad (Wes, 2 Dec 2026: "I dont want to publish it yet tho on the
+ * main page bc its a christmas present for my dad, btu i want to get the page ready and live unpublished").
+ */
+export const HELD_GAMES: Project[] = [
+  {
+    key: 'fridays', added: '2026-12-25', name: 'Fridays with Dad', kind: 'Game Boy Color · C', fit: 'shot', badge: 'Private build',
+    image: '/projects/fridays-with-dad.png',
+    alt: 'The Fridays with Dad title screen on the Game Boy Color: the logo and the duck over one of our real 2025 scorecards, with portraits of Dad and me',
+    subtitle: 'A golf game I made for my dad for Christmas',
+    description: 'Our home course and three more, laid out from maps of the real courses, on a Game Boy Color cartridge. Dad plays as himself at four ages, or as me, alone or with the other one as his partner, and our real 2025 scorecards are in it.',
+    href: '/games/fridays-with-dad',
+    cta: 'About the game →',
+    // 10:9, cut from the Game Boy Color's screen. TrailerPrint's video is 3:2 by the design system's .trl-v: see CLAUDE.md before publishing.
+    trailer: { src: '/games/fridays-with-dad/trailer.mp4', poster: '/games/fridays-with-dad/poster.png', label: 'Fridays with Dad trailer', width: 960, height: 864 },
+  },
+];
+
 // LegCom's hand-taped prints: tilt and tape go by position, not by project, so a row always looks scattered
 // by hand whatever is added or moved. null: a strip across each top corner.
 const TILT = [-2.6, 1.9, -1.3, 2.9, 2.2, -3, 1.4, -2.1];
