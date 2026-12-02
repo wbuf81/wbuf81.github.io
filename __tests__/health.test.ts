@@ -456,6 +456,21 @@ describe('buildWeeklyTrend', () => {
     expect(rows[1].isPartial).toBe(true);
   });
 
+  test('counts the days with calories and with protein logged, apart from the days recorded', () => {
+    const weighedOnly = [
+      ...weekTwo,
+      day({ date: '2026-07-29', day: 'Wed', weight: 206.8, cals: null, protein: null }),
+      day({ date: '2026-07-30', day: 'Thu', weight: 206.6, cals: 2400, protein: null }),
+    ];
+    const rows = buildWeeklyTrend([...WEEK_ONE, ...weighedOnly]);
+
+    expect(rows[0].calsDayCount).toBe(rows[0].dayCount);
+    expect(rows[0].proteinDayCount).toBe(rows[0].dayCount);
+    expect(rows[1].dayCount).toBe(4);
+    expect(rows[1].calsDayCount).toBe(3);
+    expect(rows[1].proteinDayCount).toBe(2);
+  });
+
   test('change is null when a week has no weigh-ins at all', () => {
     const noWeights = [
       day({ date: '2026-07-27', day: 'Mon', weight: null }),

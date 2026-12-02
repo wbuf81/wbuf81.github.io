@@ -15,6 +15,8 @@ function row(overrides: Partial<WeeklyTrendRow> & { weekStart: string }): Weekly
     avgCals: 2393,
     calsVsGoal: -57,
     avgProtein: 201,
+    calsDayCount: 7,
+    proteinDayCount: 7,
     avgCarbs: 270,
     avgFat: 63,
     avgSteps: 14855,
@@ -144,5 +146,28 @@ describe('WeekLead', () => {
 
     expect(screen.getByText('203.5 lb')).toBeInTheDocument();
     expect(screen.queryByText(/so far/i)).not.toBeInTheDocument();
+  });
+  it('says how many days of food the calorie and protein averages cover when some went unlogged', () => {
+    const weeks = [WEEKS[0], row({ weekStart: '2026-08-17', calsDayCount: 5, proteinDayCount: 5 })];
+    render(<WeekLead rows={weeks} phase={PHASE} weightUnit="lb" />);
+
+    const cals = screen.getByText('Avg calories').parentElement as HTMLElement;
+    const protein = screen.getByText('Avg protein').parentElement as HTMLElement;
+    expect(cals).toHaveTextContent('−57 vs target · 5 of 7 days');
+    expect(protein).toHaveTextContent('per day · 5 of 7 days');
+    // The count is a plain fact: the calorie line's tone stays on its own words.
+    const count = cals.querySelector('.h-logged') as HTMLElement;
+    expect(count.className).not.toMatch(/is-good|is-over/);
+    expect(screen.getByText('−57 vs target')).toHaveClass('is-good');
+  });
+
+  it('says nothing about logged days when every recorded day is logged, or none is', () => {
+    const { unmount } = render(<WeekLead rows={WEEKS} phase={PHASE} weightUnit="lb" />);
+    expect(screen.queryByText(/ of 7 days/)).toBeNull();
+    unmount();
+
+    const none = [WEEKS[0], row({ weekStart: '2026-08-17', avgCals: null, calsVsGoal: null, avgProtein: null, calsDayCount: 0, proteinDayCount: 0 })];
+    render(<WeekLead rows={none} phase={PHASE} weightUnit="lb" />);
+    expect(screen.queryByText(/of 7 days/)).toBeNull();
   });
 });

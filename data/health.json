@@ -74,6 +74,18 @@
       "label": "Icemen game",
       "icon": "🏒",
       "note": "At the Icemen game."
+    },
+    {
+      "date": "2026-11-26",
+      "label": "Thanksgiving",
+      "icon": "🦃",
+      "note": "No food logged on the day or the day after."
+    },
+    {
+      "date": "2026-11-29",
+      "label": "Jaguars game",
+      "icon": "🏈",
+      "note": "At the Jaguars game."
     }
   ],
   "targets": [

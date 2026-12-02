@@ -600,6 +600,8 @@ export function buildWeeklyTrend(
       calsVsGoal:
         week.avgCals !== null && goalCals !== null ? week.avgCals - goalCals : null,
       avgProtein: week.avgProtein,
+      calsDayCount: week.days.filter((day) => day.cals !== null).length,
+      proteinDayCount: week.days.filter((day) => day.protein !== null).length,
       avgCarbs: week.avgCarbs,
       avgFat: week.avgFat,
       avgSteps: week.avgSteps,

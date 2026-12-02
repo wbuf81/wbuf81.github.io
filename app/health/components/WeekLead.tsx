@@ -28,14 +28,26 @@ export default function WeekLead({ rows, phase, next = null, weightUnit }: Props
   const blockTone = (v: number | null) => (!phase ? '' : weightTone(v, phase.type));
   const weekBlock = week.phase?.type ?? phase?.type ?? null;
 
-  const supporting = [
+  // A day can be weighed with no food logged. The averages already skip it; this says so, so "7 days recorded"
+  // isn't read as seven days of food. Nothing when every day is logged, or when none is (the figure is a dash).
+  const logged = (count: number) =>
+    count > 0 && count < week.dayCount ? `${count} of ${week.dayCount} days` : null;
+
+  const supporting: { label: string; value: string; detail: string; tone: string; logged?: string | null }[] = [
     {
       label: 'Avg calories',
       value: week.avgCals !== null ? formatNumber(week.avgCals) : '—',
       detail: week.calsVsGoal !== null ? `${formatDelta(week.calsVsGoal, 0)} vs target` : 'per day',
       tone: calsTone(week.calsVsGoal, week.avgCals, weekBlock),
+      logged: logged(week.calsDayCount),
     },
-    { label: 'Avg protein', value: week.avgProtein !== null ? `${formatNumber(week.avgProtein)} g` : '—', detail: 'per day', tone: '' },
+    {
+      label: 'Avg protein',
+      value: week.avgProtein !== null ? `${formatNumber(week.avgProtein)} g` : '—',
+      detail: 'per day',
+      tone: '',
+      logged: logged(week.proteinDayCount),
+    },
     { label: 'Avg steps', value: week.avgSteps !== null ? formatNumber(week.avgSteps) : '—', detail: 'per day', tone: '' },
     {
       label: 'Training',
@@ -72,7 +84,10 @@ export default function WeekLead({ rows, phase, next = null, weightUnit }: Props
             <div key={s.label}>
               <div className="k">{s.label}</div>
               <div className="n">{s.value}</div>
-              <div className={`l ${s.tone}`}>{s.detail}</div>
+              <div className="l">
+                <span className={s.tone || undefined}>{s.detail}</span>
+                {s.logged && <span className="h-logged"> · {s.logged}</span>}
+              </div>
             </div>
           ))}
         </div>

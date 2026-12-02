@@ -114,7 +114,7 @@ test('without a block, the latest weigh-in still counts from the start of tracki
 function row(weekStart: string, label: string, weightChange: number, phase: WeeklyTrendRow['phase']): WeeklyTrendRow {
   return {
     weekStart, weekEnd: weekStart, label, dayCount: 7, isPartial: false, avgWeight: 202, weightChange,
-    avgCals: 2900, calsVsGoal: 0, avgProtein: 200, avgCarbs: 300, avgFat: 80, avgSteps: 15000,
+    avgCals: 2900, calsVsGoal: 0, avgProtein: 200, calsDayCount: 7, proteinDayCount: 7, avgCarbs: 300, avgFat: 80, avgSteps: 15000,
     workouts: 5, cardioSessions: 3, cardioMinutes: 90, phase,
   } as WeeklyTrendRow;
 }

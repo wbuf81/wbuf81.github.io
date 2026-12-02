@@ -577,7 +577,7 @@ describe('/health', () => {
   });
 
   it('does not colour a change that rounds to zero', () => {
-    const row = { weekStart: '2026-07-20', weekEnd: '2026-07-26', label: 'Jul 26', dayCount: 7, isPartial: false, avgWeight: 200, weightChange: 0.03, avgCals: 2400, calsVsGoal: 0.2, avgProtein: 200, avgCarbs: 250, avgFat: 70, avgSteps: 14000, workouts: 5, cardioSessions: 3, cardioMinutes: 90 } as WeeklyTrendRow;
+    const row = { weekStart: '2026-07-20', weekEnd: '2026-07-26', label: 'Jul 26', dayCount: 7, isPartial: false, avgWeight: 200, weightChange: 0.03, avgCals: 2400, calsVsGoal: 0.2, avgProtein: 200, calsDayCount: 7, proteinDayCount: 7, avgCarbs: 250, avgFat: 70, avgSteps: 14000, workouts: 5, cardioSessions: 3, cardioMinutes: 90 } as WeeklyTrendRow;
     render(<WeekTable rows={[row]} weightUnit="lb" />);
     const cell = screen.getByText('0.0 lb');
     expect(cell.className).not.toMatch(/is-good|is-over/);

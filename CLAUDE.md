@@ -152,6 +152,8 @@ python3 scripts/og/build-og.py health
 
 The script appends to `data/health.json`. **Hard errors** (wrong column count, unparseable number, duplicate date) refuse the import. **Warnings** (date gaps, weight swing >5 lb, cals outside 1,000–5,000, steps outside 0–50,000, a cardio note stating no minutes, a cardio note on a day with the box unchecked) print but still import — gaps and outliers are usually real. Always relay warnings to Wes rather than silently accepting them.
 
+**A day with no food logged is a blank, not a zero** (first seen 2 Dec 2026: Thanksgiving and the day after, weighed in but not logged). Leave the Cals, Protein, Carbs and Fat cells empty: they import as null with no warning, the day is left out of every calorie and protein average and count, and the calendar reads "not scored". Never fill in an estimate. The lead card says how many days an average covers when some are missing ("+234 vs target · 5 of 7 days", from the logged-day counts on the weekly row) and reads as before when every recorded day is logged.
+
 **Read the Notes column for one-offs.** Anything in it beyond the recurring phrases `noteMarks` already handles ("Church", "Orange Theory") — a game, a trip, an illness — should be offered back to Wes as a dated `markers` entry (emoji icon, short label, one-line note) in the same breath as the warnings. He wants the page to be a running log of his life, not just training data (Sep 2026); the Sep 26 "Florida vs Ole Miss Game" note went in without its 🐊 marker until he asked.
 
 ### The sheet's columns

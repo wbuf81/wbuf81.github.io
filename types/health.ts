@@ -286,6 +286,12 @@ export interface WeeklyTrendRow {
    */
   calsVsGoal: number | null;
   avgProtein: number | null;
+  /**
+   * How many of the week's recorded days have calories logged, and protein logged. A day can be weighed with no
+   * food logged; the averages skip it, and the lead card says "5 of 7 days" when these fall short of `dayCount`.
+   */
+  calsDayCount: number;
+  proteinDayCount: number;
   avgCarbs: number | null;
   avgFat: number | null;
   avgSteps: number | null;
