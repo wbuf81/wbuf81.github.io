@@ -21,9 +21,17 @@ is there, unchanged apart from moving its index to the front so it starts playin
 +faststart; a plain copy without ffmpeg). Its poster is `trailer/poster.png` when there is one, else the title screen
 at 6x (960x864). Run the script again when a new cut arrives, and check the page's caption still gives its length.
 
+Marsh Landing, hole by hole: `holes-gbc/` (made by `tools/site/holes.py` in the game repo, which documents them) holds
+`hole-01.png` .. `hole-18.png` (the OpenStreetMap outline at 1.5 px to the yard beside the Color art at 2x, bottom-aligned,
+transparent ground) and hole 3's three steps `stage-1-map.png`, `stage-2-grid.png`, `stage-3-color.png` (512 wide, the
+art's own frame). They are copied unchanged to `holes/` after checking their sizes against that folder's `holes.json`
+and that every Color panel is whole game pixels at 2x. Only our own drawings of OpenStreetMap data and the game's art
+go on the site: never a satellite, BlueGolf or flyover picture. The page credits OpenStreetMap.
+
 Never copy the ROM (*.gbc, *.gba) or a save file here: the site shows the game, it does not give it out. Needs Pillow.
 """
 import collections
+import json
 import pathlib
 import shutil
 import subprocess
@@ -88,6 +96,11 @@ SHOTS = [
 ]
 SCREEN = (160, 144)
 SCALE = 4
+# Marsh Landing, hole by hole (the game's tools/site/holes.py).
+HOLES_DIR = SRC / 'holes-gbc'
+HOLES_OUT = OUT / 'holes'
+STAGES = ['stage-1-map', 'stage-2-grid', 'stage-3-color']
+STAGE_HOLE = 3
 # A file this small is a placeholder, not a cut of the trailer.
 MIN_TRAILER = 100_000
 
@@ -121,6 +134,42 @@ def framed(img: Image.Image, scale: int, size: tuple[int, int]) -> Image.Image:
     return out
 
 
+def whole_pixels_2x(img: Image.Image, name: str) -> None:
+    """The Color art at 2x nearest-neighbour: every 2x2 block one colour."""
+    half = img.resize((img.width // 2, img.height // 2), Image.NEAREST)
+    if ImageChops.difference(img, half.resize(img.size, Image.NEAREST)).getbbox() is not None:
+        raise SystemExit(f'{name}: the Game Boy Color panel is not whole game pixels at 2x')
+
+
+def holes() -> None:
+    meta = json.loads((HOLES_DIR / 'holes.json').read_text())
+    info = {h['hole']: h for h in meta['holes']}
+    if sorted(info) != list(range(1, 19)):
+        raise SystemExit('holes.json: expected holes 1 to 18')
+    art_w = 512
+    HOLES_OUT.mkdir(parents=True, exist_ok=True)
+    total = 0
+    for n, h in sorted(info.items()):
+        name = f'hole-{n:02d}.png'
+        img = Image.open(HOLES_DIR / name)
+        if img.size != (h['width'], h['height']) or img.mode != 'RGBA':
+            raise SystemExit(f'{name}: expected an RGBA {h["width"]}x{h["height"]} picture, got {img.mode} {img.size}')
+        whole_pixels_2x(img.convert('RGB').crop((img.width - art_w, 0, img.width, img.height)), name)
+        shutil.copyfile(HOLES_DIR / name, HOLES_OUT / name)
+        total += (HOLES_OUT / name).stat().st_size
+    size = (art_w, info[STAGE_HOLE]['height'])
+    for stage in STAGES:
+        name = f'{stage}.png'
+        img = Image.open(HOLES_DIR / name)
+        if img.size != size:
+            raise SystemExit(f'{name}: expected {size[0]}x{size[1]} (hole {STAGE_HOLE}), got {img.size[0]}x{img.size[1]}')
+        if stage != 'stage-1-map':
+            whole_pixels_2x(img.convert('RGB'), name)
+        shutil.copyfile(HOLES_DIR / name, HOLES_OUT / name)
+        total += (HOLES_OUT / name).stat().st_size
+    print(f'18 holes and {len(STAGES)} steps, {total // 1024} KB, in {HOLES_OUT.relative_to(SITE)}')
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     total = 0
@@ -135,6 +184,8 @@ def main() -> None:
     save_exact(framed(title, 3, (960, 480)), SITE / 'public/projects/fridays-with-dad.png')
     save_exact(framed(title, 4, (1200, 630)), SITE / 'public/og-fridays-with-dad.png')
     print('public/projects/fridays-with-dad.png and public/og-fridays-with-dad.png written')
+
+    holes()
 
     poster_src = SRC / 'trailer/poster.png'
     poster = OUT / 'poster.png'

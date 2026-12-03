@@ -49,9 +49,20 @@ test('the trailer file is there', () => {
   expect(inPublic(`/games/${SLUG}/trailer.mp4`)).toBe(true);
 });
 
+// A PNG's own size, from its header.
+const pngSize = (src: string) => {
+  const b = fs.readFileSync(path.join(ROOT, 'public', src));
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+};
+
+test('the page has 47 prints, 3 steps and 18 holes', () => {
+  const { container } = render(<FridaysPage />);
+  expect(container.querySelectorAll('main img')).toHaveLength(47 + 3 + 18);
+});
+
 test('every screenshot is the Game Boy Color’s screen at 4x, lazy, described, not a link, and its file exists', () => {
   const { container } = render(<FridaysPage />);
-  const imgs = Array.from(container.querySelectorAll('main img'));
+  const imgs = Array.from(container.querySelectorAll('main img')).filter((i) => !i.getAttribute('src')!.includes('/holes/'));
   expect(imgs.length).toBe(47);
   for (const img of imgs) {
     const src = img.getAttribute('src')!;
@@ -118,8 +129,90 @@ test('nothing on the page points at the web games, a ROM, a save or the code', (
     expect(u).not.toMatch(/\.(gba|gbc|gb|sav|srm|zip)\b/i);
     expect(u).not.toMatch(/github\.com/);
   }
-  // The only link in the page's own content goes back to the homepage's games.
-  expect(Array.from(container.querySelectorAll('main a')).map((a) => a.getAttribute('href'))).toEqual(['/#games']);
+  // The page's own links: OpenStreetMap's credit (a new tab, never the opener) and back to the homepage's games.
+  expect(Array.from(container.querySelectorAll('main a')).map((a) => a.getAttribute('href'))).toEqual(['https://www.openstreetmap.org/copyright', '/#games']);
+  const osm = container.querySelector('main a[href^="https://"]')!;
+  expect(osm).toHaveAttribute('target', '_blank');
+  expect(osm).toHaveAttribute('rel', 'noopener noreferrer');
+});
+
+// Wes, 3 Dec 2026: "add a seciton that shows every hole at marsh landing, and the source data and how we made each hole
+// accurately on the gameboy color with claude". Pictures from the game repo's tools/site/holes.py: our own drawings of
+// OpenStreetMap data and the game's art only.
+describe('Marsh Landing, hole by hole', () => {
+  const section = () => {
+    render(<FridaysPage />);
+    return screen.getByRole('heading', { level: 2, name: 'Marsh Landing, hole by hole' }).closest('section')!;
+  };
+
+  test('it sits between the endings and under the hood', () => {
+    render(<FridaysPage />);
+    const h2s = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    const at = h2s.indexOf('Marsh Landing, hole by hole');
+    expect(h2s[at - 1]).toBe('Four endings');
+    expect(h2s[at + 1]).toBe('Under the hood');
+  });
+
+  test('its sources and three steps, on hole 3', () => {
+    const s = section();
+    expect(Array.from(s.querySelectorAll('dt')).map((d) => d.textContent)).toEqual([
+      'OpenStreetMap',
+      "The club's scorecard",
+      "Satellite views and the club's flyovers",
+    ]);
+    const steps = Array.from(s.querySelectorAll('.gm-step img'));
+    expect(steps.map((i) => path.basename(i.getAttribute('src')!))).toEqual(['stage-1-map.png', 'stage-2-grid.png', 'stage-3-color.png']);
+    for (const img of steps) {
+      const src = img.getAttribute('src')!;
+      expect(inPublic(src)).toBe(true);
+      expect(pngSize(src)).toEqual({ width: Number(img.getAttribute('width')), height: Number(img.getAttribute('height')) });
+      expect(img).toHaveAttribute('loading', 'lazy');
+      expect(img.getAttribute('alt')).toBeTruthy();
+    }
+    expect(s.textContent).toMatch(/hole 3: par 4, 437 yards/);
+  });
+
+  test('18 hole figures, in order, each with its real size, a caption and an alt, not a link', () => {
+    const s = section();
+    const figs = Array.from(s.querySelectorAll('figure.gm-hole'));
+    expect(figs).toHaveLength(18);
+    figs.forEach((f, i) => {
+      const n = i + 1;
+      const img = f.querySelector('img')!;
+      const src = img.getAttribute('src')!;
+      expect(src).toBe(`/games/${SLUG}/holes/hole-${String(n).padStart(2, '0')}.png`);
+      expect(inPublic(src)).toBe(true);
+      expect(pngSize(src)).toEqual({ width: Number(img.getAttribute('width')), height: Number(img.getAttribute('height')) });
+      expect(img).toHaveAttribute('loading', 'lazy');
+      expect(img.getAttribute('alt')).toBe(`Hole ${n} of Marsh Landing: the map outline beside the Game Boy Color version`);
+      expect(img.closest('a')).toBeNull();
+      expect(f.querySelector('figcaption')!.textContent).toMatch(new RegExp(`^Hole ${n}Par [345] · \\d{3} yd · Handicap \\d{1,2}$`));
+      expect(f.closest('.print')).toBeNull();
+    });
+    expect(figs[2].querySelector('figcaption')!.textContent).toBe('Hole 3Par 4 · 437 yd · Handicap 1');
+    // The Gold card: 6,836 yards, par 72, every handicap once.
+    const caps = figs.map((f) => f.querySelector('figcaption span:last-child')!.textContent!);
+    const nums = caps.map((c) => c.match(/Par (\d) · (\d+) yd · Handicap (\d+)/)!.slice(1).map(Number));
+    expect(nums.reduce((t, [p]) => t + p, 0)).toBe(72);
+    expect(nums.reduce((t, [, y]) => t + y, 0)).toBe(6836);
+    expect(nums.map(([, , h]) => h).sort((a, b) => a - b)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
+  });
+
+  test('it credits OpenStreetMap', () => {
+    const s = section();
+    const credit = s.querySelector('.gm-credit')!;
+    expect(credit.textContent).toBe('Map data © OpenStreetMap contributors.');
+    expect(credit.querySelector('a')).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+  });
+
+  test('its words name the Game Boy Color only, with no em dash', () => {
+    const s = section();
+    const alts = Array.from(s.querySelectorAll('img')).map((i) => i.getAttribute('alt')).join(' ');
+    for (const w of [s.textContent, alts]) {
+      expect(w).not.toMatch(/advance|\bgba\b/i);
+      expect(w).not.toMatch(/—/);
+    }
+  });
 });
 
 test('the page stays out of search, has its own card and is not in the sitemap', () => {

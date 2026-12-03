@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import { Nav } from '../../components/Nav';
 import Footer from '../../components/Footer';
 import Print from '../../components/home/Print';
@@ -200,6 +201,56 @@ const HOOD_SHOTS: Shot[] = [
   { file: 'round-length.png', caption: ['Round', '18 holes or nine'], alt: 'The round page: 18 holes, The Bard Invitational, picked, or the front 9 or the back 9' },
 ];
 
+/*
+ * Marsh Landing, hole by hole (Wes, 3 Dec 2026). The pictures are made by tools/site/holes.py in the game repo: each
+ * hole's OpenStreetMap outline at 1.5 px to the yard beside the Color art at 2x (912 px wide, the hole's height at 2x),
+ * shown at half size so each game pixel is one CSS pixel. Only our own drawings of OSM data and the game's own art:
+ * no satellite, BlueGolf or flyover picture. Par, handicap and Gold yards are the club's card.
+ */
+const HOLES_DIR = `${DIR}/holes`;
+const HOLE_W = 912;
+// [hole, par, Gold card yards, handicap, picture height]
+const HOLES: [number, number, number, number, number][] = [
+  [1, 4, 390, 13, 944], [2, 3, 185, 15, 528], [3, 4, 437, 1, 976], [4, 4, 407, 5, 928], [5, 5, 525, 17, 1136],
+  [6, 4, 370, 7, 944], [7, 4, 413, 3, 1040], [8, 3, 215, 9, 576], [9, 5, 557, 11, 1248], [10, 4, 347, 14, 800],
+  [11, 4, 373, 8, 912], [12, 3, 173, 12, 512], [13, 4, 415, 4, 880], [14, 4, 403, 6, 944], [15, 5, 500, 16, 1088],
+  [16, 3, 162, 18, 528], [17, 5, 535, 10, 1296], [18, 4, 429, 2, 976],
+];
+
+const SOURCES: [string, string][] = [
+  ['OpenStreetMap', 'The outline of every fairway, green, tee box, bunker, pond, marsh and cart path, as its volunteers traced them.'],
+  ["The club's scorecard", 'Par, handicap and the yardage from each of the seven tees, off the card we play from.'],
+  ["Satellite views and the club's flyovers", 'Looked at for tree lines, colour and how each hole feels. Nothing was traced from them.'],
+];
+
+// Hole 3 in three steps, each 512x976 (the hole at 2x), shown at 256 wide (plus its 8 px frame).
+const STAGES: { file: string; step: string; text: string; alt: string }[] = [
+  {
+    file: 'stage-1-map.png', step: '1 · The map',
+    text: "The map's shapes are measured in yards and turned so the tee is at the bottom and the green at the top.",
+    alt: "Hole 3 as OpenStreetMap draws it: the fairway bending left, the green at the top, ponds down the right and at the tee, the cart path, and a yellow line down the middle of the hole",
+  },
+  {
+    file: 'stage-2-grid.png', step: '2 · The grid',
+    text: 'They are painted onto a grid at one pixel to the yard, in eleven kinds of ground. The map does not hold every tree, so trees and out of bounds are filled in by rule: rough more than about 20 yards from play becomes woods. This grid is what the ball plays on.',
+    alt: 'Hole 3 as a grid of flat colours: fairway, rough, green, sand, water and cart path, a band of woods around them and out of bounds beyond',
+  },
+  {
+    file: 'stage-3-color.png', step: '3 · The Game Boy Color',
+    text: 'The grid is redrawn as 8 by 8 tiles: mown stripes, sand, ripples, reeds, tree crowns. A hole gets at most 480 different tiles and seven palettes of four colours, chosen for that hole. The art may shift an edge by a yard or two, but the ball plays on the grid, so no hazard moves.',
+    alt: 'Hole 3 as the Game Boy Color draws it: a striped fairway, sand by the green, rippled ponds and tree crowns all round',
+  },
+];
+
+// An outside link: always a new tab, never the opener (as on the build write-ups).
+function Ext({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  );
+}
+
 const BUILT_WITH = ['C', 'GBDK-2020', 'PyBoy', 'SameBoy', 'Python', 'OpenStreetMap'];
 
 export default function FridaysWithDadPage() {
@@ -353,6 +404,79 @@ export default function FridaysWithDadPage() {
                 </div>
               </section>
             ))}
+          </Section>
+
+          <Section id="holes-h" title="Marsh Landing, hole by hole">
+            <p className="gnote">
+              Marsh Landing is a private club, and nobody had put it in a golf game before. There was no course data to
+              borrow, so all 18 holes were built from a map and a scorecard.
+            </p>
+
+            <h3 className="gm-h3">What it was built from</h3>
+            <dl className="gm-dl three">
+              {SOURCES.map(([term, text]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <h3 className="gm-h3">How a hole is made</h3>
+            <div className="gm-steps">
+              {STAGES.map((s) => (
+                <figure className="gm-step" key={s.file}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are served as they are */}
+                  <img src={`${HOLES_DIR}/${s.file}`} alt={s.alt} width={512} height={976} loading="lazy" />
+                  <figcaption>
+                    <span className="gm-step-n">{s.step}</span>
+                    <span className="gm-step-t">{s.text}</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            <p className="gm-aside">All three are hole 3: par 4, 437 yards.</p>
+
+            <p className="gnote gm-after">
+              Every tee but two of the 126 sits on a real tee box, the one whose distance to the pin along the hole best
+              matches the card; for those two the map has no box near the card&apos;s number, so they go on the line of
+              the hole. From the back tees, 13 of the 18 holes measure within two yards of the card. On the other five
+              the mapped tee box is 10 to 34 yards off the card&apos;s number, and the build flags the three furthest off
+              in its notes.
+            </p>
+            <p className="gnote">
+              Claude wrote the tools that do all of this, so no hole is drawn by hand. Change a rule and all 18 rebuild
+              in under a minute. None of Marsh Landing&apos;s holes needed a hand-painted correction.
+            </p>
+
+            <h3 className="gm-h3">All eighteen</h3>
+            <p className="gnote">
+              On the left, the map&apos;s outline. On the right, the hole as the Game Boy Color draws it. Yardages are
+              from the Gold tees.
+            </p>
+            <div className="gm-holes">
+              {HOLES.map(([n, par, yards, hcp, height]) => (
+                <figure className="gm-hole" key={n}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- static export, images are served as they are */}
+                  <img
+                    src={`${HOLES_DIR}/hole-${String(n).padStart(2, '0')}.png`}
+                    alt={`Hole ${n} of Marsh Landing: the map outline beside the Game Boy Color version`}
+                    width={HOLE_W}
+                    height={height}
+                    loading="lazy"
+                  />
+                  <figcaption>
+                    <span>Hole {n}</span>
+                    <span>
+                      Par {par} · {yards} yd · Handicap {hcp}
+                    </span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            <p className="gm-credit">
+              Map data © <Ext href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</Ext>.
+            </p>
           </Section>
 
           <Section id="hood-h" title="Under the hood">

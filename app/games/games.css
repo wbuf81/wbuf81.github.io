@@ -47,6 +47,25 @@
 .wb .gm-ending h3 { font: 600 20px/1.15 var(--serif); margin: 0; color: var(--ink); }
 .wb .gm-ending .gm-grid { margin-top: 18px; }
 
+/* Marsh Landing, hole by hole: plain framed figures, not taped prints. Each picture shows at half its pixel size, so a
+   Game Boy Color pixel is one CSS pixel; the height attribute is set back to auto so it never stretches. */
+.wb .gm-h3 { font: 600 20px/1.15 var(--serif); margin: 34px 0 10px; color: var(--ink); }
+.wb .gm-dl.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wb .gm-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; margin-top: 18px; align-items: start; }
+.wb .gm-step { margin: 0; min-width: 0; }
+.wb .gm-step img { display: block; width: 100%; max-width: 274px; height: auto; padding: 8px; background: var(--paper); border: 1px solid var(--rule); image-rendering: pixelated; }
+.wb .gm-step figcaption { margin-top: 12px; }
+.wb .gm-step-n { display: block; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+.wb .gm-step-t { display: block; margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--ink-2); max-width: 52ch; }
+.wb .gm-aside { margin: 16px 0 0; font: 400 11px var(--mono); letter-spacing: .02em; color: var(--ink-3); }
+.wb .gm-after { margin-top: 26px; }
+.wb .gm-holes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 36px 30px; margin-top: 22px; }
+.wb .gm-hole { flex: 0 1 auto; margin: 0; min-width: 0; padding: 10px 10px 8px; background: var(--paper); border: 1px solid var(--rule); }
+.wb .gm-hole img { display: block; width: 456px; max-width: 100%; height: auto; }
+.wb .gm-hole figcaption { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-top: 8px; font: 400 11px var(--mono); letter-spacing: .02em; color: var(--ink-3); }
+.wb .gm-hole figcaption span:first-child { color: var(--ink); }
+.wb .gm-credit { margin: 26px 0 0; font: 400 11px var(--mono); letter-spacing: .02em; color: var(--ink-3); }
+
 /* The closing note: a card, not a link. */
 .wb .card.gm-note { margin-top: 52px; max-width: 640px; }
 .wb .gm-note h2 { font: 600 18px/1.25 var(--serif); margin: 0 0 6px; color: var(--ink); }
@@ -59,9 +78,10 @@
 }
 @media (max-width: 860px) {
   .wb .gm-grid, .wb .gm-grid.five, .wb .gm-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 22px; }
+  .wb .gm-steps { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
-  .wb .gm-dl { grid-template-columns: minmax(0, 1fr); }
+  .wb .gm-dl, .wb .gm-dl.three { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   .wb.gm .stats { grid-template-columns: minmax(0, 1fr); }
