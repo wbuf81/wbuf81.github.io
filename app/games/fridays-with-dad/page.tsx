@@ -251,6 +251,19 @@ function Ext({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+// The jump links under the facts strip: each section's heading id and a short name for it.
+const SECTIONS: [string, string][] = [
+  ['present-h', 'The present'],
+  ['eras-h', 'Dad through the years'],
+  ['courses-h', 'Four courses'],
+  ['plays-h', 'How it plays'],
+  ['kept-h', 'Things we kept'],
+  ['endings-h', 'Four endings'],
+  ['holes-h', 'Hole by hole'],
+  ['hood-h', 'Under the hood'],
+  ['built-h', 'How it was built'],
+];
+
 const BUILT_WITH = ['C', 'GBDK-2020', 'PyBoy', 'SameBoy', 'Python', 'OpenStreetMap'];
 
 export default function FridaysWithDadPage() {
@@ -317,6 +330,14 @@ export default function FridaysWithDadPage() {
               <div className="l">with a battery save for rounds and records</div>
             </div>
           </div>
+
+          <nav className="gm-toc" aria-label="On this page">
+            {SECTIONS.map(([id, name]) => (
+              <a key={id} href={`#${id}`}>
+                {name}
+              </a>
+            ))}
+          </nav>
 
           <Section id="present-h" title="The present">
             <p className="gnote">

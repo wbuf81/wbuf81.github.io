@@ -130,7 +130,11 @@ test('nothing on the page points at the web games, a ROM, a save or the code', (
     expect(u).not.toMatch(/github\.com/);
   }
   // The page's own links: OpenStreetMap's credit (a new tab, never the opener) and back to the homepage's games.
-  expect(Array.from(container.querySelectorAll('main a')).map((a) => a.getAttribute('href'))).toEqual(['https://www.openstreetmap.org/copyright', '/#games']);
+  const jumps = ['present-h', 'eras-h', 'courses-h', 'plays-h', 'kept-h', 'endings-h', 'holes-h', 'hood-h', 'built-h'];
+  expect(Array.from(container.querySelectorAll('main a')).map((a) => a.getAttribute('href'))).toEqual([...jumps.map((id) => `#${id}`), 'https://www.openstreetmap.org/copyright', '/#games']);
+  // The jump links name every section, in order, and each lands on a heading that exists.
+  expect(Array.from(container.querySelectorAll('main section.sec h2')).map((h) => h.id)).toEqual(jumps);
+  expect(container.querySelector('nav.gm-toc')).toHaveAttribute('aria-label', 'On this page');
   const osm = container.querySelector('main a[href^="https://"]')!;
   expect(osm).toHaveAttribute('target', '_blank');
   expect(osm).toHaveAttribute('rel', 'noopener noreferrer');

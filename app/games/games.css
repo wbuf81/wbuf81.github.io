@@ -67,6 +67,12 @@
 .wb .gm-credit { margin: 26px 0 0; font: 400 11px var(--mono); letter-spacing: .02em; color: var(--ink-3); }
 
 /* The closing note: a card, not a link. */
+/* Jump links to the page's sections, under the facts strip. A heading lands a little below the top of the window. */
+.wb .gm-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 30px; }
+.wb .gm-toc a { font: 500 11.5px var(--mono); padding: 4px 10px; border-radius: 3px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink-2); white-space: nowrap; }
+.wb .gm-toc a:hover, .wb .gm-toc a:focus-visible { color: var(--accent-deep); border-color: var(--accent); }
+.wb.gm .sec-h h2 { scroll-margin-top: 18px; }
+
 .wb .card.gm-note { margin-top: 52px; max-width: 640px; }
 .wb .gm-note h2 { font: 600 18px/1.25 var(--serif); margin: 0 0 6px; color: var(--ink); }
 
