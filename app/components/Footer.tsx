@@ -8,6 +8,7 @@ import Link from 'next/link';
 
 const EXPLORE = [
   { label: 'Projects', href: '/#projects' },
+  { label: 'The pals', href: '/work' },
   { label: 'SNES History', href: '/videogames' },
   { label: 'Design system', href: '/design' },
 ];

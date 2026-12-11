@@ -14,8 +14,12 @@ import contributions from '@/data/github-contributions.json';
  */
 
 // Wes's own words for the space under his name (4 Oct 2026): casual, first person, not a tagline.
-const INTRO =
-  "Hey, I'm Wes. I work in compliance, and before that I spent 12 years as an engineer. These days I'm all in on building with AI agents, using loops and graphs to build and monitor tools at scale. Here's some of what I've made at work, and what I'm tinkering with at home.";
+// "what I've made at work" links to the pals' write-up (/work), so the day-job tools are one click from the top.
+const INTRO = [
+  "Hey, I'm Wes. I work in compliance, and before that I spent 10 years as an engineer. These days I'm all in on building with AI agents, using loops and graphs to build and monitor tools at scale. Here's some of ",
+  "what I've made at work",
+  ", and what I'm tinkering with at home.",
+];
 
 export default function HomePage() {
   return (
@@ -28,7 +32,11 @@ export default function HomePage() {
             <div className="hero-text">
               <div className="eyebrow">Governance, Risk &amp; Compliance · Newfold Digital</div>
               <h1 className="name">Wesley Bard</h1>
-              <p className="lede">{INTRO}</p>
+              <p className="lede">
+                {INTRO[0]}
+                <a href="/work">{INTRO[1]}</a>
+                {INTRO[2]}
+              </p>
             </div>
             <TetrisPrint />
           </section>

@@ -274,7 +274,8 @@ export default function DesignPage() {
             <p>
               A game&apos;s tile can hold its trailer in place of a picture. It starts muted once half of it is on
               screen, and loops. A click on it or Turn sound on gives it sound; scrolling away pauses it and mutes it
-              again. A visitor who asked for reduced motion or data saving gets the poster and a Play button, never an
+              again. A trailer marked <code>silent</code>, like the one below, has no sound track and so no sound
+              button: a click on it plays or pauses it. A visitor who asked for reduced motion or data saving gets the poster and a Play button, never an
               autoplay. Pause is always there, because anything that moves by itself for more than five seconds needs
               one. The video loads nothing until it is in view. While it holds a trailer the print is not a link: the
               tile&apos;s footer goes to the game&apos;s page. A game gets one by carrying a <code>trailer</code> in{' '}

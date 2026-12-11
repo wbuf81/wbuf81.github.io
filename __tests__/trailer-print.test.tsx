@@ -64,8 +64,10 @@ async function view(inView: boolean) {
   });
 }
 
-function renderGame() {
-  const { container } = render(<ProjectTile project={place(GAMES, 0)[0]} footer />);
+// CON AIR's own trailer has no sound track (`silent`), so the sound tests give the same tile a trailer that has one.
+function renderGame(silent = false) {
+  const game = place(GAMES, 0)[0];
+  const { container } = render(<ProjectTile project={{ ...game, trailer: { ...game.trailer!, silent } }} footer />);
   const feat = container.querySelector<HTMLElement>('article.tile')!;
   const video = feat.querySelector('video')!;
   return { feat, video };
@@ -125,6 +127,17 @@ test('a click on the paused picture plays it with sound', async () => {
   });
   expect(video.paused).toBe(false);
   expect(video.muted).toBe(false);
+});
+
+test('a silent trailer (CON AIR) has no sound button, and a click on the picture plays and pauses it muted', async () => {
+  expect(GAMES[0].trailer?.silent).toBe(true);
+  const { feat, video } = renderGame(true);
+  expect(within(feat).queryByRole('button', { name: /sound/i })).toBeNull();
+  await act(async () => {
+    fireEvent.click(video);
+  });
+  expect(video.paused).toBe(false);
+  expect(video.muted).toBe(true);
 });
 
 test('Pause holds: coming back into view does not restart it', async () => {

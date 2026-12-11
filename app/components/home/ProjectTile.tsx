@@ -37,7 +37,7 @@ export default function ProjectTile({
   return (
     <article className="tile" hidden={hidden}>
       {p.trailer ? (
-        <TrailerPrint trailer={p.trailer} tilt={p.tilt} tapes={p.tapes} off={hidden} />
+        <TrailerPrint trailer={p.trailer} tilt={p.tilt} tapes={p.tapes} sound={!p.trailer.silent} off={hidden} />
       ) : (
         <Print
           image={p.image}

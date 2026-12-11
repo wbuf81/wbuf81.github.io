@@ -124,7 +124,7 @@ export default function ConAirPage() {
                 Pocket.
               </p>
             </div>
-            {/* The trailer keeps its sound (the game's own soundtrack), so it never plays by itself. */}
+            {/* The trailer file has no sound track (taken out 11 Dec 2026). It still never plays by itself. */}
             <Print
               className="gm-trailer"
               tilt={0}
@@ -132,7 +132,7 @@ export default function ConAirPage() {
               caption={
                 <>
                   <span>Trailer</span>
-                  <span>59 seconds, with sound</span>
+                  <span>59 seconds, no sound</span>
                 </>
               }
             >

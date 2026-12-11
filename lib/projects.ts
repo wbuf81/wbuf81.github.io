@@ -36,7 +36,7 @@ export interface Project {
   chipsLabel?: string;
   /** The text of the link to the project's page on this site, when "Explore it →" doesn't fit. */
   cta?: string;
-  /** A trailer the tile plays in place of its still picture (muted until the visitor clicks it). */
+  /** A trailer the tile plays in place of its still picture (muted until the visitor clicks it; a `silent` one has no sound at all). */
   trailer?: Trailer;
 }
 
@@ -48,6 +48,8 @@ export interface Trailer {
   /** The video's own size in pixels (960 x 640 when left out). */
   width?: number;
   height?: number;
+  /** The file has no sound track, so its print shows no sound button. */
+  silent?: boolean;
 }
 
 export interface Tape {
@@ -287,7 +289,7 @@ export const GAMES: Project[] = [
     description: 'Hold A to rise, let go to fall. Connie has put the house on the Jaguars winning the Super Bowl, and he stays in the air until the bet comes in. Five story levels, an endless mode that gets harder every lap, and a versus mode where friends pass one handheld around. It runs at 60 frames a second on real hardware and saves to the cartridge.',
     href: '/games/con-air',
     cta: 'About the game →',
-    trailer: { src: '/games/con-air/trailer.mp4', poster: '/games/con-air/title.png', label: 'CON AIR trailer' },
+    trailer: { src: '/games/con-air/trailer.mp4', poster: '/games/con-air/title.png', label: 'CON AIR trailer', silent: true },
   },
 ];
 

@@ -10,8 +10,8 @@ links that are web games, i dont want to involve them here."
 ## What Wes decided (asked 24 Nov 2026)
 
 - **Friends' names and portraits stay** ("Everything as it is"): the 60-second trailer and the cut-in art as they are.
-- **The trailer keeps its sound.** Its music is the game's own soundtrack. He was told those tracks are commercial 8-bit
-  covers and chose to keep the audio.
+- **The trailer kept its sound** at first. On 11 Dec 2026 Wes had the sound track taken out of the file, so the trailer
+  is silent.
 - **Its own homepage section after Work**, titled "Games I've made" (the header's Games link already goes to the SNES hub).
 - **Tidemark stays the Latest card.** CON AIR lives in the new section only.
 

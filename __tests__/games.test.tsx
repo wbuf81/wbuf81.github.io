@@ -14,16 +14,15 @@ test('one h1, the game’s name', () => {
   expect(h1s[0]).toHaveTextContent('CON AIR');
 });
 
-test('the trailer has controls and its sound, and never plays by itself', () => {
+test('the trailer has controls, says it has no sound, and never plays by itself', () => {
   const { container } = render(<ConAirPage />);
   const video = container.querySelector('video')!;
   expect(video).toHaveAttribute('controls');
   expect(video).toHaveAttribute('poster', '/games/con-air/title.png');
   expect(video.querySelector('source')).toHaveAttribute('src', '/games/con-air/trailer.mp4');
   expect(video).not.toHaveAttribute('autoplay');
-  expect(video).not.toHaveAttribute('muted');
   expect(video.autoplay).toBe(false);
-  expect(video.muted).toBe(false);
+  expect(video.closest('.print')).toHaveTextContent('59 seconds, no sound');
 });
 
 test('every screenshot is a 960x640 image that is not a link, and every file it names exists', () => {

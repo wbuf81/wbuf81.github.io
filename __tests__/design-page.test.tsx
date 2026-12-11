@@ -102,7 +102,10 @@ test('the trailer print is shown live: a video that never autoplays and shows no
   expect(video.hasAttribute('controls')).toBe(false);
   expect(video.getAttribute('src')).toBe('/games/con-air/trailer.mp4');
   expect(video.closest('a')).toBeNull();
-  expect(within(container.querySelector('.print.trl') as HTMLElement).getByRole('button', { name: 'Turn sound on' })).toBeInTheDocument();
+  // CON AIR's trailer is silent, so its print has Play and no sound button.
+  const print = container.querySelector('.print.trl') as HTMLElement;
+  expect(within(print).getByRole('button', { name: 'Play' })).toBeInTheDocument();
+  expect(within(print).queryByRole('button', { name: /sound/i })).toBeNull();
 });
 
 test('the write-up pages part shows its own blocks live and links both real pages', () => {

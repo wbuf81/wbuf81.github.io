@@ -7,9 +7,10 @@ every site pixel is a whole game pixel, and checked to be pixel-exact.
 
     python3 scripts/games/con-air-shots.py [path/to/conair-gameboy/build]
 
-The trailer is copied separately, unchanged apart from moving its index to the front so it starts playing at once:
+The trailer is copied separately: the picture unchanged, the sound track left out (-an), and its index moved to the
+front so it starts playing at once:
 
-    ffmpeg -i conair_hype_60.mp4 -c copy -movflags +faststart public/games/con-air/trailer.mp4
+    ffmpeg -i conair_hype_60.mp4 -c:v copy -an -movflags +faststart public/games/con-air/trailer.mp4
 
 Never copy the ROM (*.gba) or a save file here: the site shows the game, it does not give it out. Needs Pillow.
 """

@@ -68,6 +68,7 @@ test('footer links: Explore on the site, Connect out to new tabs', () => {
   const explore = within(screen.getByRole('list', { name: 'Explore' })).getAllByRole('link');
   expect(explore.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
     ['Projects', '/#projects'],
+    ['The pals', '/work'],
     ['SNES History', '/videogames'],
     ['Design system', '/design'],
   ]);
