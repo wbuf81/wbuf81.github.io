@@ -46,7 +46,7 @@ const plexMono = localFont({
 const OG_IMAGE = '/og-image.png?v=4';
 
 const DESCRIPTION =
-  "I work in compliance, and before that I spent 10 years as an engineer. These days I'm all in on building with AI agents.";
+  "I run security compliance and audits, and before that I spent 10 years as a software engineer. These days I build the tools that do the checking: AI agents that test controls and collect audit evidence.";
 
 export const metadata: Metadata = {
   title: 'Wesley Bard',

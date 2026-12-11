@@ -190,7 +190,7 @@ test("the hero introduces Wes in his own words, right under his name", () => {
   const name = screen.getByRole('heading', { level: 1, name: 'Wesley Bard' });
   const intro = name.nextElementSibling as HTMLElement;
   expect(intro).toHaveTextContent(
-    "Hey, I'm Wes. I work in compliance, and before that I spent 10 years as an engineer. These days I'm all in on building with AI agents, using loops and graphs to build and monitor tools at scale. Here's some of what I've made at work, and what I'm tinkering with at home.",
+    "Hey, I'm Wes. I run security compliance and audits, and before that I spent 10 years as a software engineer. These days I build the tools that do the checking: AI agents that test controls and collect audit evidence, so the work runs all the time and not once a year. Here's some of what I've made at work, and what I'm tinkering with at home.",
   );
   expect(within(intro).getByRole('link', { name: "what I've made at work" })).toHaveAttribute('href', '/work');
 });
