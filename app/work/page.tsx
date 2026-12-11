@@ -12,8 +12,8 @@ import './work.css';
 /*
  * The pals: Wes's day-job work as a write-up, linked from every Work tile on the homepage. The roster and WBDB come
  * from AGENTS and TOOLS in lib/projects.ts; everything else is wording filtered from the pals' private repos for what
- * is safe to say in public (Wes approved it, 24 Nov 2026; on 11 Dec 2026 he approved the opening, the ticket and AI
- * wording, the frameworks by name and "One gap, start to finish"). Write no fact about the pals that isn't already here or in
+ * is safe to say in public (Wes approved it, 24 Nov 2026; on 11 Dec 2026 he approved the opening, the frameworks by
+ * name and "One gap, start to finish", and had "Who decides" and "Where the AI is" taken off). Write no fact about the pals that isn't already here or in
  * lib/projects.ts; __tests__/work.test.tsx holds the page.
  */
 
@@ -71,24 +71,6 @@ const FLOW_LOOP = {
   label: 'Then it goes round again',
   text: 'It follows up until the thing is done, and flags anything that comes back.',
 };
-
-const WHO_DECIDES: [string, string][] = [
-  [
-    'A person decides, every time',
-    'SMORES, SNOOP, LUCY and WINNIE. SMORES reminds, but keeping or dropping a mark is a person\'s click. SNOOP reads a new version of a policy and a person approves it. LUCY asks Legal to take action or dismiss, straight from the email. WINNIE proposes, and anything that would go out waits for an approver.',
-  ],
-  ['Reads and reports, on its own', 'OSCAR, MAISIE and PABSTY. They scan, watch and count, then send the report. They change nothing they look at.'],
-  [
-    'Acts on its own when it is sure',
-    'BEASLEY. A complaint about a domain it can place goes straight to that brand\'s team. Anything it can\'t place waits for a person, and one switch pauses it.',
-  ],
-];
-
-const WHERE_AI: [string, string][] = [
-  ['SNOOP', 'When a policy changes, it asks Claude to review the change: what it means, what it touches, what to double-check. A person still approves the update.'],
-  ['PABSTY', 'Its insights panel sends Claude only the figures on screen, never a request or a person. The footnotes print each figure from what was sent, not from the model\'s words.'],
-  ['WINNIE', 'No AI runs on the server. Its sorting rules are written with Claude Code from real mail and the team\'s corrections, and every rule change ships as a tested release.'],
-];
 
 // One gap followed from start to finish, SNOOP's (Wes, 11 Dec 2026: "snoop is a great example").
 const GAP: string[] = [
@@ -290,25 +272,8 @@ export default function WorkPage() {
             <Flow />
           </Section>
 
-          <Section id="who-h" title="Who decides">
-            <p className="gnote">
-              The pals connect to the company&apos;s own tools. They read from them, send email, and open tickets in the
-              company&apos;s ticketing systems when something needs an owner. Who makes the call depends on the job.
-            </p>
-            <Notes items={WHO_DECIDES} />
-          </Section>
-
-          <Section id="ai-h" title="Where the AI is">
-            <p className="gnote">
-              All nine were built with Claude Code. I call them agents because each one watches, works out what needs
-              doing and follows up by itself. Fixed rules do the checking, so a control test gives the same answer every
-              time. An AI model reads the evidence and the reports and writes up what it finds, and a person signs off.
-            </p>
-            <Notes items={WHERE_AI} />
-          </Section>
-
           <Section id="gap-h" title="One gap, start to finish">
-            <p className="gnote">What that looks like for one pal, SNOOP, and one policy.</p>
+            <p className="gnote">One pal, SNOOP, and one policy.</p>
             <ol className="bd-steps wk-gap">
               {GAP.map((step) => (
                 <li key={step}>

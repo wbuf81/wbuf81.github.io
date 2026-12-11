@@ -30,8 +30,6 @@ test('the sections, in order', () => {
   const main = page();
   expect(Array.from(main.querySelectorAll('h2')).map((h) => h.textContent)).toEqual([
     'How a pal works',
-    'Who decides',
-    'Where the AI is',
     'One gap, start to finish',
     'How a change gets made',
     'One fleet',
@@ -73,7 +71,7 @@ test('the roster is the nine homepage tiles in AGENTS order, with no link in the
   expect(tool).toHaveTextContent(TOOLS[0].description);
 });
 
-test('the seven steps and the three ways of deciding', () => {
+test('the seven steps, and no Who decides or Where the AI is section (Wes had both removed, 11 Dec 2026)', () => {
   const main = page();
   const steps = Array.from(main.querySelectorAll('ol.bd-steps > li strong')).map((s) => s.textContent);
   expect(steps).toEqual([
@@ -85,12 +83,7 @@ test('the seven steps and the three ways of deciding', () => {
     'Sweep the fleet.',
     'Watch it run.',
   ]);
-  const who = main.querySelector('section[aria-labelledby="who-h"]')!;
-  expect(Array.from(who.querySelectorAll('dt')).map((d) => d.textContent)).toEqual([
-    'A person decides, every time',
-    'Reads and reports, on its own',
-    'Acts on its own when it is sure',
-  ]);
+  expect(main.querySelector('section[aria-labelledby="who-h"], section[aria-labelledby="ai-h"]')).toBeNull();
 });
 
 // Wes, 11 Dec 2026: the pals open tickets and follow up, the frameworks are named, and SNOOP's gap is the example.
