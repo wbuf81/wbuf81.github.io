@@ -32,6 +32,7 @@ test('the sections, in order', () => {
     'How a pal works',
     'Who decides',
     'Where the AI is',
+    'One gap, start to finish',
     'How a change gets made',
     'One fleet',
     'Running it like a product',
@@ -90,6 +91,18 @@ test('the seven steps and the three ways of deciding', () => {
     'Reads and reports, on its own',
     'Acts on its own when it is sure',
   ]);
+});
+
+// Wes, 11 Dec 2026: the pals open tickets and follow up, the frameworks are named, and SNOOP's gap is the example.
+test('it says what the pals do in a compliance program, and follows one gap in five steps', () => {
+  const main = page();
+  expect(main.querySelector('.hero .lede')).toHaveTextContent(
+    'they test controls, collect audit evidence, check policies against PCI DSS, ISO 27001 and SOC 2, and route what comes in.',
+  );
+  expect(main.textContent).not.toMatch(/changes anything in an outside system|Two of nine|Only two use/);
+  const gap = main.querySelector('section[aria-labelledby="gap-h"]')!;
+  expect(gap.querySelectorAll('ol > li')).toHaveLength(5);
+  expect(gap).toHaveTextContent('SNOOP opens a ticket for the policy\'s owner');
 });
 
 test('running it like a product: the eight ways it stays up, secure and on record', () => {

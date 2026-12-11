@@ -12,12 +12,13 @@ import './work.css';
 /*
  * The pals: Wes's day-job work as a write-up, linked from every Work tile on the homepage. The roster and WBDB come
  * from AGENTS and TOOLS in lib/projects.ts; everything else is wording filtered from the pals' private repos for what
- * is safe to say in public (Wes approved it, 24 Nov 2026). Write no fact about the pals that isn't already here or in
+ * is safe to say in public (Wes approved it, 24 Nov 2026; on 11 Dec 2026 he approved the opening, the ticket and AI
+ * wording, the frameworks by name and "One gap, start to finish"). Write no fact about the pals that isn't already here or in
  * lib/projects.ts; __tests__/work.test.tsx holds the page.
  */
 
 const TITLE = 'The pals · Wesley Bard';
-const DESCRIPTION = "Nine small apps I built for legal and compliance work, each named after a coworker's pet, and how they work.";
+const DESCRIPTION = "Nine apps I built to test controls, collect audit evidence and follow up on gaps, each named after a coworker's pet, and how they work.";
 // The site's own card, the homepage's (OG_IMAGE in app/layout.tsx, which a layout can't export; the test keeps the
 // two in step). A child route's openGraph replaces the parent's images, so the page has to name it again.
 const CARD = { url: '/og-image.png?v=4', width: 1200, height: 630, alt: 'Wesley Bard' };
@@ -87,6 +88,15 @@ const WHERE_AI: [string, string][] = [
   ['SNOOP', 'When a policy changes, it asks Claude to review the change: what it means, what it touches, what to double-check. A person still approves the update.'],
   ['PABSTY', 'Its insights panel sends Claude only the figures on screen, never a request or a person. The footnotes print each figure from what was sent, not from the model\'s words.'],
   ['WINNIE', 'No AI runs on the server. Its sorting rules are written with Claude Code from real mail and the team\'s corrections, and every rule change ships as a tested release.'],
+];
+
+// One gap followed from start to finish, SNOOP's (Wes, 11 Dec 2026: "snoop is a great example").
+const GAP: string[] = [
+  'A policy changes, or a framework requirement does.',
+  'SNOOP compares the policy against the requirements it has to meet.',
+  "Where the policy falls short, SNOOP opens a ticket for the policy's owner, with the requirement and the gap.",
+  'It follows up until the ticket is closed, then checks again.',
+  'An AI model reviews the evidence and drafts the report. A person approves it, and the record of each step is the audit evidence.',
 ];
 
 const STEPS: [string, string][] = [
@@ -229,9 +239,10 @@ export default function WorkPage() {
               <div className="eyebrow">Work · built with Claude Code · 2026</div>
               <h1 className="name">The pals</h1>
               <p className="lede">
-                Nine small apps that each take one routine legal or compliance job and see it through: scanning, tracking,
-                routing, reminding. People see only the decisions. I built them with Claude Code, and each one is named
-                after a coworker&apos;s pet.
+                Nine apps that do the routine work of a compliance program: they test controls, collect audit evidence,
+                check policies against PCI DSS, ISO 27001 and SOC 2, and route what comes in. When one finds a gap, it
+                opens a ticket for the owner and follows up until it is closed. I built them with Claude Code, and each
+                one is named after a coworker&apos;s pet.
               </p>
             </div>
             <Print
@@ -264,8 +275,8 @@ export default function WorkPage() {
             </div>
             <div>
               <div className="k">AI while running</div>
-              <div className="n">Two of nine</div>
-              <div className="l">the rest run on rules written down in code</div>
+              <div className="n">Reads the evidence</div>
+              <div className="l">rules do the checking, and a person signs off</div>
             </div>
             <div>
               <div className="k">Named after</div>
@@ -280,15 +291,31 @@ export default function WorkPage() {
           </Section>
 
           <Section id="who-h" title="Who decides">
-            <p className="gnote">None of them changes anything in an outside system. Past that, it depends on the job.</p>
+            <p className="gnote">
+              The pals connect to the company&apos;s own tools. They read from them, send email, and open tickets in the
+              company&apos;s ticketing systems when something needs an owner. Who makes the call depends on the job.
+            </p>
             <Notes items={WHO_DECIDES} />
           </Section>
 
           <Section id="ai-h" title="Where the AI is">
             <p className="gnote">
-              All nine were built with Claude Code. Only two use an AI model while they run, and both are fenced in.
+              All nine were built with Claude Code. I call them agents because each one watches, works out what needs
+              doing and follows up by itself. Fixed rules do the checking, so a control test gives the same answer every
+              time. An AI model reads the evidence and the reports and writes up what it finds, and a person signs off.
             </p>
             <Notes items={WHERE_AI} />
+          </Section>
+
+          <Section id="gap-h" title="One gap, start to finish">
+            <p className="gnote">What that looks like for one pal, SNOOP, and one policy.</p>
+            <ol className="bd-steps wk-gap">
+              {GAP.map((step) => (
+                <li key={step}>
+                  <p>{step}</p>
+                </li>
+              ))}
+            </ol>
           </Section>
 
           <Section id="change-h" title="How a change gets made">
@@ -363,7 +390,7 @@ export default function WorkPage() {
 
           <Section id="built-h" title="How they were built">
             <p className="gnote">
-              I built them with Claude Code, as someone on the legal and compliance team who used to be a software
+              I built them with Claude Code. I run the company&apos;s compliance program, and I used to be a software
               engineer.
             </p>
             <div className="chips gm-built">
