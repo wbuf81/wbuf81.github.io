@@ -59,10 +59,10 @@ test('the featured build shows what it runs on and its chips', () => {
   expect(screen.getByRole('link', { name: 'View on GitHub →' })).toHaveAttribute('target', '_blank');
 });
 
-test('the highlights row: Photo Frame (latest), CON AIR, Tidemark', () => {
+test('the highlights row: Fridays with Dad (latest), Photo Frame, Tidemark', () => {
   const { container } = render(<Highlights />);
   expect(screen.getByRole('region', { name: 'Highlights' })).toBeInTheDocument();
-  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Photo Frame Dashboard', 'CON AIR', 'Tidemark']);
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Fridays with Dad', 'Photo Frame Dashboard', 'Tidemark']);
   expect(screen.getAllByText('Highlight')).toHaveLength(2);
   expect(screen.getAllByText('Latest')).toHaveLength(1);
 
@@ -74,17 +74,18 @@ test('the highlights row: Photo Frame (latest), CON AIR, Tidemark', () => {
   // The label-maker strip is on the latest card's print only.
   expect(container.querySelectorAll('.label-tape')).toHaveLength(1);
   expect(cards[0].querySelector('.print .label-tape')?.textContent).toBe('New');
-  // CON AIR's card shows its still picture, not the trailer.
+  // The game's card shows its still picture, not the trailer.
   expect(container.querySelectorAll('video')).toHaveLength(0);
-  expect(cards[1].querySelector('.print img')).not.toBeNull();
+  expect(cards[0].querySelector('.print img')).toHaveAttribute('src', '/projects/fridays-with-dad.png');
 
   // A build on this site opens in the same tab; a repo opens GitHub in a new one.
   const frame = screen.getByRole('link', { name: 'How I built it →' });
   expect(frame).toHaveAttribute('href', '/builds/photo-frame');
   expect(frame).not.toHaveAttribute('target');
   const game = screen.getByRole('link', { name: 'About the game →' });
-  expect(game).toHaveAttribute('href', '/games/con-air');
+  expect(game).toHaveAttribute('href', '/games/fridays-with-dad');
   expect(game).not.toHaveAttribute('target');
+  expect(cards[0].contains(game)).toBe(true);
   const github = screen.getByRole('link', { name: 'View on GitHub →' });
   expect(github).toHaveAttribute('href', expect.stringMatching(/^https:\/\/github\.com\//));
   expect(github).toHaveAttribute('target', '_blank');
@@ -213,12 +214,12 @@ test('the /videogames hub keeps its featured block as it was', () => {
 });
 
 const ORDER = [
-  'Photo Frame Dashboard', 'CON AIR', 'My Office in 3D', 'WINNIE', 'Tidemark', 'Mac Tesla Tracker', 'SNES History',
+  'Fridays with Dad', 'Photo Frame Dashboard', 'CON AIR', 'My Office in 3D', 'WINNIE', 'Tidemark', 'Mac Tesla Tracker', 'SNES History',
   'LUCY', 'WBDB', 'OmaFinance', 'Idle Screen Counter', 'BEASLEY', 'Knobdeck', 'Stream Deck Neo Takeover',
   'Personal AAC Device', 'M5 Spotify Deck', 'Daisy Status Bar', 'GBForge Tetris', 'Omarchy Workspace Labels',
   'MAISIE', 'SNOOP', 'RHINO', 'PABSTY', 'OSCAR', 'SMORES',
 ];
-const HIGHLIGHTED = ['Photo Frame Dashboard', 'CON AIR', 'Tidemark'];
+const HIGHLIGHTED = ['Fridays with Dad', 'Photo Frame Dashboard', 'Tidemark'];
 
 function home() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -252,15 +253,15 @@ test('the homepage in order: highlights, the Explore projects heading and chips,
   expect(screen.getAllByRole('group', { name: 'Explore projects' })).toHaveLength(1);
 });
 
-test('the server renders All: 22 tiles showing, the three highlights left out, no note, newest first', () => {
+test('the server renders All: 23 tiles showing, the three highlights left out, no note, newest first', () => {
   const { container } = home();
   const tiles = [...container.querySelectorAll<HTMLElement>('.pf-list article.tile')];
   expect(tiles.map((t) => t.querySelector('h3')!.textContent)).toEqual(ORDER);
   const shown = tiles.filter((t) => !t.hidden).map((t) => t.querySelector('h3')!.textContent);
-  expect(shown).toHaveLength(22);
+  expect(shown).toHaveLength(23);
   expect(shown).toEqual(ORDER.filter((n) => !HIGHLIGHTED.includes(n)));
   expect(container.querySelector('.pf-note')).toBeNull();
-  expect(screen.getByRole('button', { name: /^All, 25 projects$/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: /^All, 26 projects$/ })).toHaveAttribute('aria-pressed', 'true');
   // Each project shows once: the three highlights are in the row above.
   const list = screen.getByRole('region', { name: 'Explore projects' });
   for (const name of HIGHLIGHTED) {
@@ -293,9 +294,9 @@ test('no section headings for the categories, and every tile carries its categor
   expect(label('My Office in 3D')).toBe('Web');
 });
 
-test('the photo frame links to its write-up; CON AIR keeps its trailer; the strip counts fifteen at home', () => {
+test('the photo frame links to its write-up; the games keep their trailers; the strip counts sixteen at home', () => {
   const { container } = home();
-  expect(screen.getByText('Ten builds at work, fifteen at home')).toBeInTheDocument();
+  expect(screen.getByText('Ten builds at work, sixteen at home')).toBeInTheDocument();
   const list = container.querySelector<HTMLElement>('.pf-list')!;
   const tile = (name: string) => [...list.querySelectorAll<HTMLElement>('article.tile')].find((t) => t.querySelector('h3')!.textContent === name)!;
   const frame = tile('Photo Frame Dashboard');
@@ -309,6 +310,14 @@ test('the photo frame links to its write-up; CON AIR keeps its trailer; the stri
   const video = conair.querySelector('.print video')!;
   expect(video).toBeTruthy();
   expect(video.closest('a')).toBeNull();
+  // Fridays with Dad's tile: its page, and its trailer in the Game Boy Color's own 10:9.
+  const fridays = tile('Fridays with Dad');
+  expect(within(fridays).getByText('Private build')).toBeInTheDocument();
+  expect(within(fridays).getByRole('link', { name: 'About the game →', hidden: true })).toHaveAttribute('href', '/games/fridays-with-dad');
+  const gbc = fridays.querySelector<HTMLVideoElement>('.print video')!;
+  expect(gbc).toHaveAttribute('src', '/games/fridays-with-dad/trailer.mp4');
+  expect(gbc.style.aspectRatio).toBe('960 / 864');
+  expect(gbc.closest('a')).toBeNull();
   // Every tile has a footer; a Work tile's links to the pals' write-up in the same tab.
   for (const name of ['OSCAR', 'SMORES', 'MAISIE', 'SNOOP', 'RHINO', 'PABSTY', 'BEASLEY', 'LUCY', 'WINNIE', 'WBDB']) {
     const work = tile(name);

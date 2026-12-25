@@ -164,6 +164,7 @@ export default function TrailerPrint({
         preload="none"
         width={trailer.width ?? 960}
         height={trailer.height ?? 640}
+        style={trailer.width && trailer.height ? { aspectRatio: `${trailer.width} / ${trailer.height}` } : undefined}
         aria-label={trailer.label}
         onClick={sound ? toggleSound : togglePlay}
       />

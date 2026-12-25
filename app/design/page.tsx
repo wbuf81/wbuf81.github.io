@@ -86,7 +86,7 @@ export default function DesignPage() {
   const lucy = place(AGENTS.filter((a) => a.key === 'lucy'), 0)[0];
   const knobdeck = place(PERSONAL.filter((p) => p.key === 'knobdeck'), 1)[0];
   const oscar = AGENTS[0];
-  const conair = place([GAMES[0]], 2)[0];
+  const conair = place([GAMES.find((g) => g.key === 'conair')!], 2)[0];
 
   return (
     <>

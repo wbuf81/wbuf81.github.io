@@ -4,6 +4,9 @@ import FeaturedBuild from '@/app/components/home/FeaturedBuild';
 import TrailerPrint from '@/app/components/home/TrailerPrint';
 import { GAMES, personal, place } from '@/lib/projects';
 
+const CONAIR = GAMES.find((g) => g.key === 'conair')!;
+const FRIDAYS = GAMES.find((g) => g.key === 'fridays')!;
+
 // jsdom plays nothing: play() and pause() flip a fake `paused` and fire the events a browser would.
 const paused = new WeakMap<HTMLMediaElement, boolean>();
 let observer: { cb: IntersectionObserverCallback; el?: Element; disconnected: boolean } | undefined;
@@ -66,7 +69,7 @@ async function view(inView: boolean) {
 
 // CON AIR's own trailer has no sound track (`silent`), so the sound tests give the same tile a trailer that has one.
 function renderGame(silent = false) {
-  const game = place(GAMES, 0)[0];
+  const game = place([CONAIR], 0)[0];
   const { container } = render(<ProjectTile project={{ ...game, trailer: { ...game.trailer!, silent } }} footer />);
   const feat = container.querySelector<HTMLElement>('article.tile')!;
   const video = feat.querySelector('video')!;
@@ -130,7 +133,7 @@ test('a click on the paused picture plays it with sound', async () => {
 });
 
 test('a silent trailer (CON AIR) has no sound button, and a click on the picture plays and pauses it muted', async () => {
-  expect(GAMES[0].trailer?.silent).toBe(true);
+  expect(CONAIR.trailer?.silent).toBe(true);
   const { feat, video } = renderGame(true);
   expect(within(feat).queryByRole('button', { name: /sound/i })).toBeNull();
   await act(async () => {
@@ -164,7 +167,7 @@ test('with reduced motion, coming into view leaves the poster', async () => {
 });
 
 test('the observer is disconnected on unmount', () => {
-  const { unmount } = render(<ProjectTile project={place(GAMES, 0)[0]} footer />);
+  const { unmount } = render(<ProjectTile project={place([CONAIR], 0)[0]} footer />);
   unmount();
   expect(observer!.disconnected).toBe(true);
 });
@@ -219,4 +222,18 @@ test('the default caption says Trailer and the video is 960 x 640', () => {
   expect(feat.querySelector('.cap')).toHaveTextContent('Trailer');
   expect(video).toHaveAttribute('width', '960');
   expect(video).toHaveAttribute('height', '640');
+  // No size of its own, so the stylesheet's 3:2 holds.
+  expect(video.style.aspectRatio).toBe('');
+});
+
+// Fridays with Dad's trailer is cut from the Game Boy Color's screen, 10:9: in a 3:2 box it played with black bars.
+test('a trailer with its own size keeps its own shape, and one with sound has the sound button', () => {
+  const { container } = render(<ProjectTile project={place([FRIDAYS], 0)[0]} footer />);
+  const video = container.querySelector('video')!;
+  expect(video).toHaveAttribute('width', '960');
+  expect(video).toHaveAttribute('height', '864');
+  expect(video.style.aspectRatio).toBe('960 / 864');
+  expect(video.muted).toBe(true);
+  expect(video).not.toHaveAttribute('autoplay');
+  expect(screen.getByRole('button', { name: 'Turn sound on' })).toBeInTheDocument();
 });

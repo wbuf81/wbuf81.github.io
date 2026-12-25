@@ -74,14 +74,14 @@ export const GROUPS = ['Mac apps', 'Omarchy Linux', 'Electronics', 'Web'] as con
 export const GAMING_GROUP = 'Gaming' as const;
 
 /**
- * The highlights row at the top of the homepage, left to right (Wes, 24 Nov 2026): Photo Frame Dashboard, CON AIR,
- * Tidemark. HIGHLIGHTS is the whole row; LATEST names which of its cards wears the filled Latest tag and the NEW strip
+ * The highlights row at the top of the homepage, left to right (Wes, 25 Dec 2026): Fridays with Dad, Photo Frame
+ * Dashboard, Tidemark. HIGHLIGHTS is the whole row; LATEST names which of its cards wears the filled Latest tag and the NEW strip
  * (the others are "Highlight"), and must be one of them. The row repeats its builds: with All pressed the grid below
  * leaves them out (they are right above it), and a category shows them as ordinary tiles. Whenever a project is added, ask Wes whether it should become the Latest card
  * (CLAUDE.md); a card it replaces simply leaves the row, unless he keeps it in HIGHLIGHTS.
  */
-export const HIGHLIGHTS: string[] = ['frame', 'conair', 'tidemark'];
-export const LATEST = 'frame';
+export const HIGHLIGHTS: string[] = ['fridays', 'frame', 'tidemark'];
+export const LATEST = 'fridays';
 
 const M5: Hardware = {
   label: 'M5Stack Core Basic v2.7',
@@ -282,6 +282,17 @@ export const PERSONAL: Project[] = [
  */
 export const GAMES: Project[] = [
   {
+    key: 'fridays', added: '2026-12-25', name: 'Fridays with Dad', kind: 'Game Boy Color · C', fit: 'shot', badge: 'Private build',
+    image: '/projects/fridays-with-dad.png',
+    alt: 'The Fridays with Dad title screen on the Game Boy Color: the logo and the duck over one of our real 2025 scorecards, with portraits of Dad and me',
+    subtitle: 'A golf game I made for my dad for Christmas',
+    description: 'Our home course and three more, laid out from maps of the real courses, on a Game Boy Color cartridge. Dad plays as himself at four ages, or as me, alone or with the other one as his partner, and our real 2025 scorecards are in it.',
+    href: '/games/fridays-with-dad',
+    cta: 'About the game →',
+    // 10:9, cut from the Game Boy Color's screen; TrailerPrint gives the video its own shape from this size.
+    trailer: { src: '/games/fridays-with-dad/trailer.mp4', poster: '/games/fridays-with-dad/poster.png', label: 'Fridays with Dad trailer', width: 960, height: 864 },
+  },
+  {
     key: 'conair', added: '2026-11-24', name: 'CON AIR', kind: 'Game Boy Advance · C', fit: 'shot', badge: 'Private build',
     image: '/projects/con-air.png',
     alt: 'The CON AIR title screen: a winged logo over a city skyline at night, with Connie flying past',
@@ -290,29 +301,6 @@ export const GAMES: Project[] = [
     href: '/games/con-air',
     cta: 'About the game →',
     trailer: { src: '/games/con-air/trailer.mp4', poster: '/games/con-air/title.png', label: 'CON AIR trailer', silent: true },
-  },
-];
-
-/**
- * Games that are finished but not on the site yet, held back until the day they are published (CLAUDE.md › Games I've
- * made). Nothing in the app reads this list, so a held game has no tile, no highlights card and no count; its page
- * builds and deploys, but nothing links to it. Publishing is moving the entry to the top of GAMES with that day's
- * `added`, and asking Wes about the highlights row.
- *
- * Fridays with Dad is a Christmas present for Wes's dad (Wes, 2 Dec 2026: "I dont want to publish it yet tho on the
- * main page bc its a christmas present for my dad, btu i want to get the page ready and live unpublished").
- */
-export const HELD_GAMES: Project[] = [
-  {
-    key: 'fridays', added: '2026-12-25', name: 'Fridays with Dad', kind: 'Game Boy Color · C', fit: 'shot', badge: 'Private build',
-    image: '/projects/fridays-with-dad.png',
-    alt: 'The Fridays with Dad title screen on the Game Boy Color: the logo and the duck over one of our real 2025 scorecards, with portraits of Dad and me',
-    subtitle: 'A golf game I made for my dad for Christmas',
-    description: 'Our home course and three more, laid out from maps of the real courses, on a Game Boy Color cartridge. Dad plays as himself at four ages, or as me, alone or with the other one as his partner, and our real 2025 scorecards are in it.',
-    href: '/games/fridays-with-dad',
-    cta: 'About the game →',
-    // 10:9, cut from the Game Boy Color's screen. TrailerPrint's video is 3:2 by the design system's .trl-v: see CLAUDE.md before publishing.
-    trailer: { src: '/games/fridays-with-dad/trailer.mp4', poster: '/games/fridays-with-dad/poster.png', label: 'Fridays with Dad trailer', width: 960, height: 864 },
   },
 ];
 

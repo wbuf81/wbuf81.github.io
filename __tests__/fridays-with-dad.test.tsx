@@ -2,19 +2,20 @@ import fs from 'fs';
 import path from 'path';
 import { render, screen } from '@testing-library/react';
 import FridaysPage, { metadata } from '@/app/games/fridays-with-dad/page';
-import { AGENTS, TOOLS, PERSONAL, GAMES, HELD_GAMES, homeProjects, buildCounts, filterItems, highlights } from '@/lib/projects';
+import { GAMES, LATEST, homeProjects, filterItems, highlights } from '@/lib/projects';
 
 jest.mock('next/navigation', () => ({ usePathname: () => '/games/fridays-with-dad' }));
 
 /*
- * Fridays with Dad is a Christmas present for Wes's dad: the page builds and deploys, but until it is published nothing
- * may link to it or show it (CLAUDE.md › Fridays with Dad). These tests hold the page to the CON AIR page's rules and
- * keep it hidden. It shows and names the Game Boy Color game only (Wes, 2 Dec 2026: "always have this page show the
- * gameboy color and only reference gameboy color pelase").
+ * Fridays with Dad was a Christmas present for Wes's dad: the page was live but unlinked until Christmas Day 2026, when
+ * Wes published it (CLAUDE.md › Fridays with Dad). These tests hold the page to the CON AIR page's rules and check its
+ * place on the homepage. It shows and names the Game Boy Color game only (Wes, 2 Dec 2026: "always have this page show
+ * the gameboy color and only reference gameboy color pelase").
  */
 
 const ROOT = process.cwd();
 const SLUG = 'fridays-with-dad';
+const ENTRY = GAMES.find((g) => g.key === 'fridays')!;
 const inPublic = (p: string) => fs.existsSync(path.join(ROOT, 'public', p.split('?')[0]));
 
 test('one h1, the game’s name', () => {
@@ -80,14 +81,14 @@ test('every screenshot is the Game Boy Color’s screen at 4x, lazy, described, 
   expect(inPublic(poster)).toBe(true);
 });
 
-test('the copy, the metadata and the held entry name the Game Boy Color only', () => {
+test('the copy, the metadata and the homepage entry name the Game Boy Color only', () => {
   const { container } = render(<FridaysPage />);
   const main = container.querySelector('main')!;
   const words = [
     main.textContent,
     Array.from(main.querySelectorAll('[alt], [aria-label]')).map((e) => `${e.getAttribute('alt') ?? ''} ${e.getAttribute('aria-label') ?? ''}`).join(' '),
     JSON.stringify(metadata),
-    JSON.stringify(HELD_GAMES),
+    JSON.stringify(ENTRY),
   ];
   for (const w of words) {
     expect(w).not.toMatch(/advance|\bgba\b|\.gba/i);
@@ -233,44 +234,42 @@ test('the copy has no em dash', () => {
   const { container } = render(<FridaysPage />);
   const main = container.querySelector('main')!;
   const alts = Array.from(main.querySelectorAll('img')).map((i) => i.getAttribute('alt')).join(' ');
-  for (const text of [main.textContent, alts, String(metadata.description), JSON.stringify(HELD_GAMES)]) {
+  for (const text of [main.textContent, alts, String(metadata.description), JSON.stringify(ENTRY)]) {
     expect(text).not.toMatch(/—/);
   }
 });
 
-describe('held until it is published', () => {
-  const held = HELD_GAMES.find((g) => g.key === 'fridays')!;
-
-  test('the held entry is complete and its pictures exist', () => {
-    expect(held).toMatchObject({
+// Wes, 25 Dec 2026: "lets make fridays with dad a live linked page and also make it featured on my home page please".
+describe('published on the homepage', () => {
+  test('the entry is complete and its pictures exist', () => {
+    expect(ENTRY).toMatchObject({
       name: 'Fridays with Dad',
       kind: 'Game Boy Color · C',
       badge: 'Private build',
       fit: 'shot',
       href: `/games/${SLUG}`,
       cta: 'About the game →',
+      added: '2026-12-25',
     });
-    expect(held.added).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect([held.subtitle, held.description, held.alt, held.image].every(Boolean)).toBe(true);
-    expect(held.image).toBe(`/projects/${SLUG}.png`);
-    expect(inPublic(held.image)).toBe(true);
-    expect(held.trailer).toMatchObject({ src: `/games/${SLUG}/trailer.mp4`, poster: `/games/${SLUG}/poster.png`, label: 'Fridays with Dad trailer', width: 960, height: 864 });
-    expect(inPublic(held.trailer!.poster)).toBe(true);
-    expect(fs.existsSync(path.join(ROOT, `app/games/${SLUG}/page.tsx`))).toBe(true);
+    expect([ENTRY.subtitle, ENTRY.description, ENTRY.alt, ENTRY.image].every(Boolean)).toBe(true);
+    expect(ENTRY.image).toBe(`/projects/${SLUG}.png`);
+    expect(inPublic(ENTRY.image)).toBe(true);
+    expect(ENTRY.trailer).toMatchObject({ src: `/games/${SLUG}/trailer.mp4`, poster: `/games/${SLUG}/poster.png`, label: 'Fridays with Dad trailer', width: 960, height: 864 });
+    expect(ENTRY.trailer!.silent).toBeUndefined();
+    expect(inPublic(ENTRY.trailer!.poster)).toBe(true);
   });
 
-  test('it is in no list the homepage reads, so no tile, no highlights card and no count', () => {
-    const keys = [...AGENTS, ...TOOLS, ...PERSONAL, ...GAMES].map((p) => p.key);
-    expect(keys).not.toContain('fridays');
-    expect(GAMES.some((g) => g.href === held.href)).toBe(false);
-    expect(homeProjects().map((p) => p.key)).not.toContain('fridays');
-    expect(highlights().map((h) => h.project.key)).not.toContain('fridays');
-    const all = filterItems().find((f) => f.id === 'all')!;
-    expect(all.count).toBe(keys.length);
-    expect(buildCounts().home).toBe(PERSONAL.length + GAMES.length);
+  test('it is the first game, the newest project, and the Latest card at the head of the highlights row', () => {
+    expect(GAMES[0].key).toBe('fridays');
+    expect(homeProjects()[0].key).toBe('fridays');
+    expect(homeProjects()[0].category).toBe('games');
+    expect(highlights()[0]).toMatchObject({ latest: true });
+    expect(highlights()[0].project.key).toBe('fridays');
+    expect(LATEST).toBe('fridays');
+    expect(filterItems().find((f) => f.id === 'games')!.count).toBe(4);
   });
 
-  test('the rendered homepage does not show it', () => {
+  test('the rendered homepage links to it from the highlights row and from its tile', () => {
     // jsdom draws nothing: a canvas context whose every method is a no-op (as in home.test.tsx).
     HTMLCanvasElement.prototype.getContext = jest.fn(
       () => new Proxy({}, { get: (t: Record<string, unknown>, k: string) => (k in t ? t[k] : jest.fn()) }),
@@ -278,28 +277,18 @@ describe('held until it is published', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const HomePage = require('@/app/page').default;
     const { container } = render(<HomePage />);
-    expect(container.innerHTML).not.toMatch(/fridays/i);
+    const card = container.querySelector('article.hl.is-latest')!;
+    expect(card.querySelector('h3')).toHaveTextContent('Fridays with Dad');
+    expect(card.querySelector('a.btn')).toHaveAttribute('href', `/games/${SLUG}`);
+    const links = Array.from(container.querySelectorAll(`a[href="/games/${SLUG}"]`));
+    expect(links.length).toBeGreaterThanOrEqual(3);
+    for (const a of links) expect(a).not.toHaveAttribute('target');
   });
 
-  // So nothing links to it by accident: outside its own folder, no file of the app and nothing public names it,
-  // and nothing in the app reads HELD_GAMES.
-  test('nothing in the app, the sitemap, robots.txt or the rest of public/ mentions it', () => {
-    const walk = (dir: string): string[] =>
-      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-        const p = path.join(dir, e.name);
-        return e.isDirectory() ? walk(p) : [p];
-      });
-    const own = [path.join(ROOT, 'app/games', SLUG), path.join(ROOT, 'public/games', SLUG)];
-    const text = /\.(tsx?|jsx?|mjs|css|html?|xml|txt|json|md|svg|webmanifest)$/i;
-    const files = [...walk(path.join(ROOT, 'app')), ...walk(path.join(ROOT, 'public'))].filter(
-      (f) => text.test(f) && !own.some((o) => f.startsWith(o + path.sep)),
-    );
-    expect(files).toContain(path.join(ROOT, 'public/sitemap.xml'));
-    expect(files).toContain(path.join(ROOT, 'public/robots.txt'));
-    const offenders = files.filter((f) => {
-      const s = fs.readFileSync(f, 'utf8');
-      return s.includes(SLUG) || /HELD_GAMES/.test(s);
-    });
-    expect(offenders).toEqual([]);
+  // Still a page about the game only: like every game page it is out of the sitemap, and the friend games' pages
+  // never name it.
+  test('the sitemap does not list it', () => {
+    const sitemap = fs.readFileSync(path.join(ROOT, 'public/sitemap.xml'), 'utf8');
+    expect(sitemap).not.toContain(SLUG);
   });
 });

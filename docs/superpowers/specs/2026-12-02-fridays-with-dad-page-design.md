@@ -19,6 +19,9 @@ published**.
 
 ## Hidden
 
+**No longer hidden.** Wes published the page on 25 Dec 2026: the entry moved to the top of `GAMES` and the game
+became the first card of the highlights row. What follows is how it was held until then.
+
 - The homepage entry is written and waiting in `HELD_GAMES` (`lib/projects.ts`): key `fridays`, badge `Private build`,
   kind `Game Boy Color · C`, `href` `/games/fridays-with-dad`, `cta` "About the game →", a 10:9 trailer. Nothing in the
   app reads `HELD_GAMES`, so there is no tile, no highlights card and no count change (checked: the built `out/` names

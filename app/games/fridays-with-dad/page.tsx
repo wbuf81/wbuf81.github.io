@@ -14,8 +14,8 @@ import '../games.css';
  * color pelase"): every picture is the Color game at 4x (640x576, 10:9), the trailer is cut from Color footage, and no
  * word of the copy, alt text or metadata names another version.
  *
- * HIDDEN UNTIL IT IS PUBLISHED: it is a present, so nothing on the site links here (CLAUDE.md › Fridays with Dad).
- * Its homepage entry waits in HELD_GAMES (lib/projects.ts), which nothing in the app reads.
+ * Published on Christmas Day 2026 (it was a present, kept unlinked until then): its homepage entry is the first of
+ * GAMES in lib/projects.ts, and the first card of the highlights row.
  *
  * A page about the game, not the game: no ROM, no download, no link to the private repo, never a word about the
  * unlinked web games. Private: first names only, nothing that says or shows where anyone lives (Mom's scene beside
