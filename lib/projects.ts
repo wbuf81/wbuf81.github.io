@@ -75,12 +75,12 @@ export const GAMING_GROUP = 'Gaming' as const;
 
 /**
  * The highlights row at the top of the homepage, left to right (Wes, 25 Dec 2026): Fridays with Dad, Photo Frame
- * Dashboard, Tidemark. HIGHLIGHTS is the whole row; LATEST names which of its cards wears the filled Latest tag and the NEW strip
+ * Dashboard, Backgrounds. HIGHLIGHTS is the whole row; LATEST names which of its cards wears the filled Latest tag and the NEW strip
  * (the others are "Highlight"), and must be one of them. The row repeats its builds: with All pressed the grid below
  * leaves them out (they are right above it), and a category shows them as ordinary tiles. Whenever a project is added, ask Wes whether it should become the Latest card
  * (CLAUDE.md); a card it replaces simply leaves the row, unless he keeps it in HIGHLIGHTS.
  */
-export const HIGHLIGHTS: string[] = ['fridays', 'frame', 'tidemark'];
+export const HIGHLIGHTS: string[] = ['fridays', 'frame', 'backgrounds'];
 export const LATEST = 'fridays';
 
 const M5: Hardware = {
@@ -225,6 +225,13 @@ export const PERSONAL: Project[] = [
     href: '/office/',
     chips: ['Dollhouse', 'Walk around', 'Night mode', 'Knolling'],
     chipsLabel: 'Ways in',
+  },
+  {
+    key: 'backgrounds', added: '2026-12-25', name: 'Backgrounds', group: 'Mac apps', kind: 'Swift · macOS', fit: 'shot', badge: 'Open source',
+    image: '/projects/backgrounds.jpg', alt: 'The Backgrounds library: a grid of wallpaper themes, each with a mosaic of its pictures, its name, wallpaper count and colours, over a bar with Shuffle, Every 5 minutes, Pause and Next',
+    subtitle: 'wbuf81/backgrounds',
+    description: 'A gallery and rotator for wallpaper themes on the Mac. Browse your themes, pick the ones to rotate, and the desktop changes by itself from the menu bar, shuffled or in order. It has a browser for the Omarchy theme marketplace built in, where you can follow artists and add a theme in one click. Swift.',
+    href: 'https://github.com/wbuf81/backgrounds',
   },
   {
     key: 'tidemark', added: '2026-10-22', name: 'Tidemark', group: 'Mac apps', kind: 'Swift · macOS', fit: 'shot', badge: 'Open source',

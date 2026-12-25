@@ -48,9 +48,9 @@ test('a labelled group, not a nav: All and the six categories, each with its cou
   expect(band()).not.toHaveTextContent('▸');
   expect(buttons().map((b) => b.querySelector('.pf-l')!.textContent)).toEqual(['All', 'Work', 'Gaming', 'Mac apps', 'Linux', 'Electronics', 'Web']);
   expect(buttons().map((b) => b.querySelector('.pf-i')?.textContent ?? null)).toEqual([null, '🤖', '🎮', '💻', '🐧', '🔌', '🌐']);
-  expect(buttons().map((b) => b.querySelector('.pf-n')!.textContent)).toEqual(['26', '10', '4', '3', '3', '5', '1']);
+  expect(buttons().map((b) => b.querySelector('.pf-n')!.textContent)).toEqual(['27', '10', '4', '4', '3', '5', '1']);
   expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([
-    'All, 26 projects', 'Work, 10 projects', 'Gaming, 4 projects', 'Mac apps, 3 projects', 'Omarchy Linux, 3 projects',
+    'All, 27 projects', 'Work, 10 projects', 'Gaming, 4 projects', 'Mac apps, 4 projects', 'Omarchy Linux, 3 projects',
     'Electronics, 5 projects', 'Web, 1 project',
   ]);
   expect(pressed().map((b) => b.querySelector('.pf-l')!.textContent)).toEqual(['All']);
@@ -58,7 +58,7 @@ test('a labelled group, not a nav: All and the six categories, each with its cou
 
 test('a press shows only that category, newest first, with its note; All leaves out the highlights again', () => {
   const c = show();
-  expect(shown(c)).toHaveLength(23);
+  expect(shown(c)).toHaveLength(24);
 
   press('Work');
   expect(shown(c)).toEqual(['WINNIE', 'LUCY', 'WBDB', 'BEASLEY', 'MAISIE', 'SNOOP', 'RHINO', 'PABSTY', 'OSCAR', 'SMORES']);
@@ -88,15 +88,15 @@ test('a press shows only that category, newest first, with its note; All leaves 
   expect(note(c)).toBeNull();
 
   press('Mac apps');
-  expect(shown(c)).toEqual(['Tidemark', 'Mac Tesla Tracker', 'Daisy Status Bar']);
+  expect(shown(c)).toEqual(['Backgrounds', 'Tidemark', 'Mac Tesla Tracker', 'Daisy Status Bar']);
   press('Linux');
   expect(shown(c)).toEqual(['OmaFinance', 'Idle Screen Counter', 'Omarchy Workspace Labels']);
   press('Web');
   expect(shown(c)).toEqual(['My Office in 3D']);
 
   press('All');
-  expect(shown(c)).toHaveLength(23);
-  expect(shown(c)).not.toContain('Tidemark');
+  expect(shown(c)).toHaveLength(24);
+  expect(shown(c)).not.toContain('Backgrounds');
   expect(note(c)).toBeNull();
   expect(pressed().map((b) => b.querySelector('.pf-l')!.textContent)).toEqual(['All']);
 });
@@ -154,13 +154,13 @@ test('the address: a press writes it in place, All clears it', () => {
 test.each([
   ['#work', 'Work', 10],
   ['#games', 'Gaming', 4],
-  ['#mac', 'Mac apps', 3],
+  ['#mac', 'Mac apps', 4],
   ['#linux', 'Linux', 3],
   ['#electronics', 'Electronics', 5],
   ['#web', 'Web', 1],
-  ['#projects', 'All', 23],
-  ['#connect', 'All', 23],
-  ['', 'All', 23],
+  ['#projects', 'All', 24],
+  ['#connect', 'All', 24],
+  ['', 'All', 24],
 ])('arriving at %s presses %s', (hash, label, count) => {
   window.history.replaceState(null, '', `/${hash}`);
   const c = show();
@@ -176,11 +176,11 @@ test('a hash change applies the filter again; another hash leaves it as it is', 
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
   go('#mac');
-  expect(shown(c)).toEqual(['Tidemark', 'Mac Tesla Tracker', 'Daisy Status Bar']);
+  expect(shown(c)).toEqual(['Backgrounds', 'Tidemark', 'Mac Tesla Tracker', 'Daisy Status Bar']);
   go('#connect');
-  expect(shown(c)).toEqual(['Tidemark', 'Mac Tesla Tracker', 'Daisy Status Bar']);
+  expect(shown(c)).toEqual(['Backgrounds', 'Tidemark', 'Mac Tesla Tracker', 'Daisy Status Bar']);
   go('#projects');
-  expect(shown(c)).toHaveLength(23);
+  expect(shown(c)).toHaveLength(24);
 });
 
 test('the filters read from the address', () => {

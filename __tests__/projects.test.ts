@@ -61,20 +61,21 @@ test('games: newest first, each with its page and its own link text', () => {
   for (const g of GAMES) expect(`${g.subtitle} ${g.description}`).not.toMatch(/—/);
 });
 
-// Wes, 25 Dec 2026: Fridays with Dad is published and goes first as the Latest; CON AIR leaves the row.
-test('the highlights row: Fridays with Dad (latest), Photo Frame Dashboard, Tidemark', () => {
-  expect(HIGHLIGHTS).toEqual(['fridays', 'frame', 'tidemark']);
+// Wes, 25 Dec 2026: Fridays with Dad is published and goes first as the Latest, and CON AIR leaves the row; the same
+// day Backgrounds is added and takes Tidemark's place on the right.
+test('the highlights row: Fridays with Dad (latest), Photo Frame Dashboard, Backgrounds', () => {
+  expect(HIGHLIGHTS).toEqual(['fridays', 'frame', 'backgrounds']);
   expect(LATEST).toBe('fridays');
   expect(HIGHLIGHTS).toContain(LATEST);
   expect(highlights().map((h) => [h.project.name, h.latest])).toEqual([
     ['Fridays with Dad', true],
     ['Photo Frame Dashboard', false],
-    ['Tidemark', false],
+    ['Backgrounds', false],
   ]);
   expect(project('conair').name).toBe('CON AIR');
   expect(() => project('nope')).toThrow();
   const keys = (c: string) => homeProjects().filter((p) => p.category === c).map((p) => p.key);
-  expect(keys('mac')).toEqual(['tidemark', 'tesla', 'daisy']);
+  expect(keys('mac')).toEqual(['backgrounds', 'tidemark', 'tesla', 'daisy']);
   expect(keys('electronics')).toEqual(['frame', 'knobdeck', 'neo', 'aac', 'spotify']);
   expect(keys('web')).toEqual(['office']);
   expect(keys('games')).toEqual(['fridays', 'conair', 'snes', 'gbforge']);
@@ -137,8 +138,8 @@ test('tilt and tape go by position in the one newest-first list', () => {
 });
 
 test('counts for the strip, in words', () => {
-  expect(buildCounts()).toEqual({ work: 10, home: 16 });
-  expect(spelled(16)).toBe('sixteen');
+  expect(buildCounts()).toEqual({ work: 10, home: 17 });
+  expect(spelled(17)).toBe('seventeen');
   expect(spelled(9)).toBe('nine');
   expect(spelled(20)).toBe('twenty');
   expect(spelled(21)).toBe('21');
@@ -169,7 +170,7 @@ test('newestFirst sorts by added, ties keeping their order', () => {
 // Wes, 24 Nov 2026: one grid, newest first across everything; ties go work, then personal in PERSONAL's order, then games.
 test('the homepage list is every project, newest first, ties in the documented order', () => {
   expect(homeProjects().map((p) => p.name)).toEqual([
-    'Fridays with Dad', 'Photo Frame Dashboard', 'CON AIR', 'My Office in 3D', 'WINNIE', 'Tidemark', 'Mac Tesla Tracker', 'SNES History',
+    'Backgrounds', 'Fridays with Dad', 'Photo Frame Dashboard', 'CON AIR', 'My Office in 3D', 'WINNIE', 'Tidemark', 'Mac Tesla Tracker', 'SNES History',
     'LUCY', 'WBDB', 'OmaFinance', 'Idle Screen Counter', 'BEASLEY', 'Knobdeck', 'Stream Deck Neo Takeover',
     'Personal AAC Device', 'M5 Spotify Deck', 'Daisy Status Bar', 'GBForge Tetris', 'Omarchy Workspace Labels',
     'MAISIE', 'SNOOP', 'RHINO', 'PABSTY', 'OSCAR', 'SMORES',
@@ -197,6 +198,6 @@ test('six categories, and the band counts each from the data, All first', () => 
     ['all', 'All', all.length],
     ['work', 'Work', AGENTS.length + TOOLS.length],
     ['games', 'Gaming', GAMES.length + PERSONAL.filter((p) => p.group === GAMING_GROUP).length],
-    ['mac', 'Mac apps', 3], ['linux', 'Linux', 3], ['electronics', 'Electronics', 5], ['web', 'Web', 1],
+    ['mac', 'Mac apps', 4], ['linux', 'Linux', 3], ['electronics', 'Electronics', 5], ['web', 'Web', 1],
   ]);
 });

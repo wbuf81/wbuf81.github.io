@@ -259,10 +259,9 @@ describe('published on the homepage', () => {
     expect(inPublic(ENTRY.trailer!.poster)).toBe(true);
   });
 
-  test('it is the first game, the newest project, and the Latest card at the head of the highlights row', () => {
+  test('it is the first game and the Latest card at the head of the highlights row', () => {
     expect(GAMES[0].key).toBe('fridays');
-    expect(homeProjects()[0].key).toBe('fridays');
-    expect(homeProjects()[0].category).toBe('games');
+    expect(homeProjects().find((p) => p.key === 'fridays')!.category).toBe('games');
     expect(highlights()[0]).toMatchObject({ latest: true });
     expect(highlights()[0].project.key).toBe('fridays');
     expect(LATEST).toBe('fridays');
