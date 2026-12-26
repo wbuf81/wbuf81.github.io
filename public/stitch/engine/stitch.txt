@@ -1,0 +1,828 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11,<3.14"
+# dependencies = ["pyembroidery", "numpy", "scipy", "scikit-image", "shapely>=2", "networkx", "pillow"]
+# ///
+"""Convert an image (PNG/JPG/WEBP/GIF/BMP) to a DST embroidery file.
+
+    uv run stitch.py logo.png --width 4in
+
+Writes <name>.dst, <name>_preview.png and <name>_threads.txt.
+All geometry is in millimetres until the final write (DST uses 0.1 mm units).
+"""
+import argparse, io, json, math, re, sys
+from pathlib import Path
+
+import networkx as nx
+import numpy as np
+import pyembroidery as pe
+from PIL import Image, ImageDraw, ImageOps
+from scipy import ndimage as ndi
+from scipy.cluster.vq import kmeans2
+from shapely import affinity
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon
+from shapely.ops import unary_union
+from skimage import color, measure, morphology
+
+MACHINE_W, MACHINE_H = 500.0, 350.0   # listed S-1501 field, about 20 x 14 in
+FILL_SPACING = 0.36    # distance between fill rows
+FILL_STITCH = 3.8      # stitch length inside fills
+SATIN_STEP = 0.18      # advance per satin penetration (0.36 mm same side)
+SATIN_MAX = 7.0        # widest satin; anything wider becomes fill
+RUN_STITCH = 2.2
+PULL = 0.18            # extra width per side to offset fabric pull
+OVERLAP = 0.5          # how far lower colours tuck beneath later ones
+MIN_AREA = 0.6         # mm^2; smaller specks are dropped
+MAX_HITS = 18          # needle hits allowed per square mm before stitches are skipped
+MERGE = 9.0            # colours closer than this (CIEDE2000) share a thread
+THREAD = 0.4           # thread width, for preview and coverage checks
+
+
+UNDER_GAP = 2.5        # spacing of the sparse underlay rows
+
+# What the design is sewn on. pull/spacing/under tune the stitches; the rest is advice.
+# Stabilizer choices are common shop starting points, not guarantees.
+CUT, TEAR, MESH = "Medium cutaway (2.5 oz)", "Medium tearaway", "No-show mesh cutaway"
+WSS, BALL, SHARP = "Water-soluble film", "75/11 ballpoint", "75/11 sharp"
+ITEMS = {
+    "tshirt": dict(name="T-shirt", pull=.24, spacing=.38, under=2.5, stab=MESH, top=None, needle=BALL,
+                   tip="Hoop it flat, not stretched. If you can see the knit open up, it is too tight."),
+    "performance": dict(name="Performance wear", pull=.28, spacing=.40, under=2.5, stab=MESH, top=None, needle="70/10 ballpoint",
+                        tip="Slippery and stretchy: a fusible mesh or light spray adhesive stops it creeping."),
+    "polo": dict(name="Polo", pull=.26, spacing=.36, under=2.2, stab=CUT, top=WSS, needle=BALL,
+                 tip="The film keeps small lettering from sinking into the pique texture."),
+    "hoodie": dict(name="Hoodie or sweatshirt", pull=.28, spacing=.36, under=2.0, stab=CUT, top=WSS, needle=BALL,
+                   tip="Keep the pocket and hood clear of the hoop before you trace."),
+    "denim": dict(name="Denim or canvas", pull=.14, spacing=.36, under=2.5, stab=TEAR, top=None, needle="80/12 sharp",
+                  tip="Trace first and keep the needle off thick seams and rivets."),
+    "tote": dict(name="Tote bag", pull=.16, spacing=.36, under=2.5, stab=TEAR, top=None, needle=SHARP,
+                 tip="Make sure the back of the bag is folded out from under the hoop."),
+    "towel": dict(name="Towel", pull=.30, spacing=.34, under=1.8, stab=TEAR, top=WSS, needle="75/11 sharp",
+                  tip="Bold shapes work best. Thin lines get lost in the loops."),
+    "fleece": dict(name="Fleece", pull=.30, spacing=.36, under=1.8, stab=CUT, top=WSS, needle=BALL,
+                   tip="A magnetic hoop avoids crushing the pile."),
+    "hat": dict(name="Structured hat", pull=.28, spacing=.36, under=2.2, stab="Heavy cap tearaway (3 oz)", top=None, needle="80/12 sharp",
+                tip="Sews from the bottom middle outward so the cap does not push out of shape. Run slower, around 600 to 700."),
+}
+
+
+class StitchError(SystemExit):
+    """A problem to show the person as it is."""
+
+
+def advice(item, stitches):
+    """Stabilizer, topping and needle for an item, heavier when the design is."""
+    it = ITEMS[item]
+    stab, why = it["stab"], ""
+    if stab == TEAR and stitches > 12000:
+        stab, why = CUT, f"{stitches:,} stitches is a lot for tearaway, so this moves up to cutaway."
+    elif stab == MESH and stitches > 10000:
+        stab, why = "Two layers of no-show mesh", f"{stitches:,} stitches is heavy for thin fabric, so use two layers, crossed."
+    return dict(name=it["name"], stabilizer=stab, topping=it["top"], needle=it["needle"], tip=it["tip"], why=why)
+
+
+def length_mm(s):
+    m = re.fullmatch(r"\s*([\d.]+)\s*(mm|cm|in|\")?\s*", s)
+    if not m or float(m[1]) <= 0:
+        raise argparse.ArgumentTypeError(f"bad size {s!r}; try 100mm or 4in")
+    return float(m[1]) * {"mm": 1, None: 1, "cm": 10, "in": 25.4, '"': 25.4}[m[2]]
+
+
+try:                             # SciPy renamed this argument
+    kmeans2(np.zeros((4, 1)) + np.arange(4)[:, None], 2, minit="++", rng=1)
+    KSEED = {"rng": 1}
+except TypeError:
+    KSEED = {"seed": 1}
+
+
+# ---------- image -> flat colour regions ----------
+
+def load(path, width, height, keep_bg):
+    """Return RGB, opaque mask, background colour and px/mm, cropped to the design."""
+    im = ImageOps.exif_transpose(Image.open(path)).convert("RGBA")
+    a = np.asarray(im)
+    alpha = a[..., 3] > 127
+    bg = None
+    content = alpha
+    if alpha.all() and not keep_bg:
+        lab = color.rgb2lab(a[..., :3])
+        rim = np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])
+        med = np.median(rim, axis=0)
+        if (np.linalg.norm(rim - med, axis=1) < 12).mean() > 0.6:
+            bg = med
+            content = np.linalg.norm(lab - med, axis=2) > 12
+            content = ndi.binary_opening(content) if min(content.shape) > 400 else content
+    if not content.any():
+        raise StitchError("Nothing to stitch: the image is blank or all background.")
+    ys, xs = np.where(content)
+    box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+    w, h = box[2] - box[0], box[3] - box[1]
+    if width is None and height is None:
+        width = 100.0
+    scales = [s for s in (width and width / w, height and height / h) if s]
+    mm = min(scales)
+    ppm = min(10.0, 2400 / (max(w, h) * mm))
+    # flatten transparency on neighbouring colour so edges do not pick up black
+    rgb = a[..., :3]
+    if not alpha.all():
+        idx = ndi.distance_transform_edt(a[..., 3] < 250, return_distances=False, return_indices=True) \
+            if (a[..., 3] >= 250).any() else None
+        if idx is not None:
+            rgb = rgb[idx[0], idx[1]]
+    size = (max(1, round(w * mm * ppm)), max(1, round(h * mm * ppm)))
+    rgb = np.asarray(Image.fromarray(rgb).crop(box).resize(size, Image.BICUBIC))
+    al = np.asarray(im.getchannel("A").crop(box).resize(size, Image.BICUBIC)) > 127
+    return rgb, al, bg, ppm, mm * ppm   # last: output pixels per source pixel
+
+
+def segment(rgb, opaque, bg, ppm, max_colors, fill_inside, blow=1.0, skip=(), notes=None):
+    """Label each pixel with a palette index, -1 = no stitches."""
+    lab = color.rgb2lab(rgb)
+    lab = np.stack([ndi.median_filter(lab[..., c], 3) for c in range(3)], -1)
+    spread = sum(ndi.maximum_filter(lab[..., c], 3) - ndi.minimum_filter(lab[..., c], 3) for c in range(3))
+    flat = (spread < 8) & opaque
+    pool = lab[flat] if flat.sum() > 500 else lab[opaque]
+    rng = np.random.default_rng(0)
+    pool = pool[rng.choice(len(pool), min(30000, len(pool)), replace=False)].astype(float)
+    # Over-split, then merge similar clusters until the palette is small enough.
+    k = min(max(24, max_colors * 2), len(np.unique(pool.round(1), axis=0)))
+    if k > 1:
+        cent, who = kmeans2(pool, k, minit="++", iter=30, **KSEED)
+        n = np.bincount(who, minlength=k).astype(float)
+        cent, n = cent[n > 0], n[n > 0]
+    else:
+        cent, n = pool[:1], np.array([1.0])
+    limit = max_colors + (bg is not None)
+    while len(cent) > 1:
+        d = color.deltaE_ciede2000(cent[:, None], cent[None])
+        cost = d * np.sqrt(np.minimum(n[:, None], n[None]) / n.sum() + 1e-4)
+        np.fill_diagonal(d, np.inf); np.fill_diagonal(cost, np.inf)
+        if d.min() < MERGE:
+            i, j = np.unravel_index(d.argmin(), d.shape)
+        elif len(cent) > limit:
+            i, j = np.unravel_index(cost.argmin(), d.shape)
+        else:
+            break
+        big = i if n[i] >= n[j] else j
+        c = (cent[i] * n[i] + cent[j] * n[j]) / (n[i] + n[j]) if d[i, j] < MERGE else cent[big]
+        tot = n[i] + n[j]
+        keep = [q for q in range(len(cent)) if q not in (i, j)]
+        cent, n = np.vstack([cent[keep], c]), np.append(n[keep], tot)
+
+    dist = np.stack([np.linalg.norm(lab - c, axis=2) for c in cent], -1)
+    lbl = dist.argmin(-1)
+    # Blended edge pixels take the label of the nearest confident pixel.
+    sure = opaque & (flat | (dist.min(-1) < 7))
+    if sure.any():
+        ix = ndi.distance_transform_edt(~sure, return_distances=False, return_indices=True)
+        lbl = lbl[ix[0], ix[1]]
+    lbl = drop_halos(lbl, cent, 2.2 * blow)
+    # Absorb specks into their surroundings.
+    speck = np.zeros(lbl.shape, bool)
+    for c in range(len(cent)):
+        comp, m = ndi.label(lbl == c)
+        if m:
+            sizes = np.bincount(comp.ravel()); sizes[0] = 1 << 30
+            speck |= (sizes < MIN_AREA * ppm ** 2)[comp]
+    if speck.any() and not speck.all():
+        ix = ndi.distance_transform_edt(speck, return_distances=False, return_indices=True)
+        was, lbl = lbl, lbl[ix[0], ix[1]]
+        if notes is not None:
+            notes["lost"] = lost_details(speck & opaque, was, lbl, lab, cent, ppm)
+    if notes is not None:
+        notes["blend"] = float(np.linalg.norm(lab - cent[lbl], axis=2)[opaque].mean())
+    lbl = np.where(opaque, lbl, -1)
+    if bg is not None:
+        d = np.linalg.norm(cent - bg, axis=1)
+        if d.min() < 13:
+            is_bg = lbl == d.argmin()
+            comp, _ = ndi.label(np.pad(is_bg, 1, constant_values=True))
+            outer = (comp == comp[0, 0])[1:-1, 1:-1]
+            if notes is not None:
+                notes["inside"] = float((is_bg & ~outer).sum() / ppm ** 2)
+            if fill_inside:
+                is_bg = outer
+            lbl = np.where(is_bg, -1, lbl)
+    pal = (color.lab2rgb(cent[None])[0] * 255).round().astype(int)
+    for hexa in skip:           # colours the person chose not to sew
+        rgb_s = np.array([[int(hexa[i:i + 2], 16) / 255 for i in (1, 3, 5)]])
+        d = color.deltaE_ciede2000(cent, color.rgb2lab(rgb_s[None])[0])
+        if d.min() < 12:
+            lbl = np.where(lbl == d.argmin(), -1, lbl)
+    return lbl, pal
+
+
+def drop_halos(lbl, cent, r):
+    """Blurry edges between colours A and B pass through in-between shades that can
+    match a third thread. Relabel slivers (a few source pixels wide) that are flanked
+    by two colours and look like a blend of them."""
+    if r < 1.5 or len(cent) < 3:
+        return lbl
+    thin = np.zeros(lbl.shape, bool)
+    for c in range(len(cent)):
+        m = np.pad(lbl == c, int(r) + 2, mode="edge")
+        core = ndi.distance_transform_edt(m) > r
+        kept = ndi.distance_transform_edt(~core) <= r + 1 if core.any() else core
+        k = int(r) + 2
+        thin |= (m & ~kept)[k:-k, k:-k]
+    ys, xs = np.where(thin)
+    if not len(ys):
+        return lbl
+    own = lbl[ys, xs]
+    d = np.full((len(ys), len(cent)), np.inf)
+    for c in range(len(cent)):
+        src = (lbl == c) & ~thin
+        if src.any():
+            d[:, c] = ndi.distance_transform_edt(~src)[ys, xs]
+    d[np.arange(len(ys)), own] = np.inf
+    o = np.argsort(d, axis=1)[:, :2]
+    dd = np.take_along_axis(d, o, 1)
+    A, B, C = cent[o[:, 0]], cent[o[:, 1]], cent[own]
+    ab = B - A
+    t = ((C - A) * ab).sum(1) / ((ab ** 2).sum(1) + 1e-9)
+    off = np.linalg.norm(A + t[:, None] * ab - C, axis=1)
+    blend = (dd[:, 1] < 3 * r) & (t > 0.03) & (t < 0.97) & (off < 0.3 * np.linalg.norm(ab, axis=1))
+    out = lbl.copy()
+    out[ys[blend], xs[blend]] = o[blend, 0]
+    return out
+
+
+def lost_details(speck, before, after, lab, cent, ppm):
+    """Specks a person would notice: visibly different from what replaced them."""
+    comp, m = ndi.label(speck)
+    out = []
+    for i, box in enumerate(ndi.find_objects(comp), 1):
+        here = comp[box] == i
+        area = here.sum() / ppm ** 2
+        h, w = here.shape
+        if area < 0.12 or here.sum() < 0.35 * h * w:
+            continue
+        gap = np.linalg.norm(np.median(lab[box][here], axis=0) - cent[np.bincount(after[box][here]).argmax()])
+        if gap > 30:
+            out.append(((box[1].start + w / 2) / ppm, (box[0].start + h / 2) / ppm, max(h, w) / ppm / 2))
+    return out
+
+
+def polygons(mask, ppm):
+    m = ndi.gaussian_filter(np.pad(mask, 3).astype(float), 0.12 * ppm)
+    shape = Polygon()
+    rings = []
+    for c in measure.find_contours(m, 0.5):
+        if len(c) >= 4:
+            p = Polygon((c[:, ::-1] - 2.5) / ppm).simplify(0.04).buffer(0)
+            if p.area > 0.05:
+                rings.append(p)
+    for p in sorted(rings, key=lambda p: -p.area):   # even-odd nesting
+        shape = shape.symmetric_difference(p)
+    return shape
+
+
+def parts(g):
+    if g.is_empty:
+        return []
+    if isinstance(g, Polygon):
+        return [g]
+    return [p for p in getattr(g, "geoms", []) if isinstance(p, Polygon) and not p.is_empty]
+
+
+# ---------- stitch generation: every generator returns a list of runs ----------
+
+def resample(pts, step):
+    ls = LineString(pts)
+    n = max(1, math.ceil(ls.length / step))
+    return [ls.interpolate(i / n, normalized=True).coords[0] for i in range(n + 1)]
+
+
+def rows_of(poly, spacing):
+    x0, y0, x1, y1 = poly.bounds
+    n = max(1, math.ceil((y1 - y0) / spacing))
+    gap = (y1 - y0) / n
+    for i in range(n):
+        y = y0 + (i + 0.5) * gap
+        hit = poly.intersection(LineString([(x0 - 1, y), (x1 + 1, y)]))
+        segs = [g for g in getattr(hit, "geoms", [hit]) if g.geom_type == "LineString" and g.length > 0.05]
+        yield i, y, sorted((min(s.coords[0][0], s.coords[-1][0]), max(s.coords[0][0], s.coords[-1][0])) for s in segs)
+
+
+def fill(poly, angle, spacing=None, stitch=FILL_STITCH, pull=None):
+    """Back-and-forth rows, split into columns wherever the shape forks."""
+    spacing = FILL_SPACING if spacing is None else spacing
+    pull = PULL if pull is None else pull
+    o = poly.centroid
+    r = affinity.rotate(poly, -angle, origin=o)
+    cols, live = [], []
+    for i, y, segs in rows_of(r, spacing):
+        nxt = []
+        for s in segs:
+            above = [c for c in live if c[-1][2] < s[1] and c[-1][3] > s[0]]
+            if len(above) == 1 and sum(above[0][-1][2] < t[1] and above[0][-1][3] > t[0] for t in segs) == 1:
+                c = above[0]
+            else:
+                c = []; cols.append(c)
+            c.append((i, y, s[0], s[1])); nxt.append(c)
+        live = nxt
+    satinish = max((b - a for c in cols for _, _, a, b in c), default=0) <= SATIN_MAX
+    runs = []
+    for c in cols:
+        pts = []
+        for k, (i, y, a, b) in enumerate(c):
+            a, b = a - pull, b + pull
+            row = [a]
+            if not satinish:
+                off = (i % 4) * stitch / 4
+                g = math.ceil((a - off) / stitch) * stitch + off
+                while g < b:
+                    if g - a > 0.9 and b - g > 0.9:
+                        row.append(g)
+                    g += stitch
+            row.append(b)
+            pts += [(x, y) for x in (row if k % 2 == 0 else row[::-1])]
+        if len(pts) > 1:
+            runs.append(list(affinity.rotate(LineString(pts), angle, origin=o).coords))
+    return runs
+
+
+def order(runs, pos):
+    todo, out = list(runs), []
+    while todo:
+        best = min(((math.dist(pos, r[e]), i, e) for i, r in enumerate(todo) for e in (0, -1)))
+        r = todo.pop(best[1])
+        r = r if best[2] == 0 else r[::-1]
+        out.append(r); pos = r[-1]
+    return out
+
+
+def fill_shape(poly, angle):
+    """Underlay (edge run plus sparse cross rows), then the top fill."""
+    runs = []
+    inner = poly.buffer(-0.6)
+    for p in parts(inner):
+        for ring in [p.exterior, *p.interiors]:
+            if ring.length > 4:
+                runs.append(resample(ring.coords, RUN_STITCH))
+    if poly.area > 40:
+        for p in parts(poly.buffer(-0.9)):
+            runs += fill(p, angle + 90, UNDER_GAP, 3.0, 0)
+    return order(runs, runs[0][0] if runs else (0, 0)), fill(poly, angle)
+
+
+def skeleton_paths(poly):
+    """Centre lines of a thin shape, spurs pruned and straight-through strokes joined."""
+    x0, y0, x1, y1 = poly.bounds
+    s = min(12.0, 1500 / max(x1 - x0, y1 - y0))
+    im = Image.new("L", (int((x1 - x0) * s) + 5, int((y1 - y0) * s) + 5))
+    d = ImageDraw.Draw(im)
+    px = lambda ring: [((x - x0) * s + 2, (y - y0) * s + 2) for x, y in ring.coords]
+    d.polygon(px(poly.exterior), fill=1)
+    for h in poly.interiors:
+        d.polygon(px(h), fill=0)
+    m = np.asarray(im) > 0
+    rad = ndi.distance_transform_edt(m) / s
+    sk = morphology.skeletonize(m)
+    pix = set(zip(*map(lambda v: v.tolist(), np.where(sk))))
+    if len(pix) < 3:
+        return [], rad.max()
+    nb = lambda p: [(p[0] + a, p[1] + b) for a in (-1, 0, 1) for b in (-1, 0, 1)
+                    if (a or b) and (p[0] + a, p[1] + b) in pix]
+    G = nx.Graph()
+    for p in pix:
+        G.add_node(p)
+        for q in nb(p):
+            if p[0] != q[0] and p[1] != q[1] and ((p[0], q[1]) in pix or (q[0], p[1]) in pix):
+                continue            # skip diagonal shortcuts around corners
+            G.add_edge(p, q)
+    M = nx.MultiGraph()
+    nodes = {p for p in G if G.degree(p) != 2}
+    for comp in nx.connected_components(G):   # closed loops need one artificial node
+        if not comp & nodes:
+            nodes.add(next(iter(comp)))
+    M.add_nodes_from(nodes)
+    seen = set()
+    for p in nodes:
+        for q in G.neighbors(p):
+            if (p, q) in seen:
+                continue
+            path = [p, q]
+            while path[-1] not in nodes:
+                path.append(next(t for t in G.neighbors(path[-1]) if t != path[-2]))
+            seen.add((path[-1], path[-2])); seen.add((p, q))
+            M.add_edge(p, path[-1], path=path)
+
+    def oriented(path, start):
+        return path if path[0] == start else path[::-1]
+
+    def dissolve():
+        for v in list(M):
+            es = list(M.edges(v, keys=True, data="path"))
+            if M.degree(v) == 2 and len(es) == 2:
+                (_, a, k1, p1), (_, b, k2, p2) = es
+                j = oriented(p1, v)[::-1] + oriented(p2, v)[1:]
+                M.remove_node(v); M.add_edge(a, b, path=j)
+
+    dissolve()
+    while True:
+        # A square stroke end forks into both corners: drop both forks together,
+        # otherwise the centre line veers into whichever one is left.
+        spurs = {tip for u, v, p in M.edges(data="path") for tip, root in ((u, v), (v, u))
+                 if M.degree(tip) == 1 and M.degree(root) > 2 and len(p) / s < 1.5 * rad[root] + 0.2}
+        spurs -= {t for t in spurs if all(x in spurs for x in M[next(iter(M[t]))])}
+        if not spurs:
+            break
+        M.remove_nodes_from(spurs); dissolve()
+
+    # At each junction join the two strokes that run straightest through it.
+    look = max(3, int(s * 1.2))
+    for v in list(M):
+        if v not in M or M.degree(v) < 3:
+            continue
+        arms = [(a, k, oriented(p, v)) for _, a, k, p in M.edges(v, keys=True, data="path") if a != v]
+        best = None
+        for i in range(len(arms)):
+            for j in range(i):
+                a, b = (np.subtract(arms[t][2][min(look, len(arms[t][2]) - 1)], v) for t in (i, j))
+                c = a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9)
+                if c < -0.8 and (best is None or c < best[0]):
+                    best = (c, i, j)
+        if best:
+            (a, k1, p1), (b, k2, p2) = arms[best[1]], arms[best[2]]
+            M.remove_edge(v, a, k1); M.remove_edge(v, b, k2)
+            M.add_edge(a, b, path=p1[::-1] + p2[1:])
+    out = []
+    for u, v, p in M.edges(data="path"):
+        q = np.array(p, float)
+        xy = np.stack([(q[:, 1] - 2) / s + x0, (q[:, 0] - 2) / s + y0], 1)
+        out.append((xy, u == v or p[0] == p[-1], M.degree(u) == 1 if p[0] == u else M.degree(v) == 1,
+                    M.degree(v) == 1 if p[0] == u else M.degree(u) == 1))
+    return out, rad.max()
+
+
+def ray(poly, p, d, reach):
+    hit = poly.intersection(LineString([p, p + d * reach]))
+    for g in getattr(hit, "geoms", [hit]):
+        if g.geom_type == "LineString" and g.distance(Point(p)) < 0.05:
+            return max(math.dist(p, c) for c in g.coords)
+    return 0.0
+
+
+def satin_shape(poly):
+    paths, thick = skeleton_paths(poly)
+    runs = []
+    for xy, closed, tip0, tip1 in paths:
+        px = LineString(xy).length / len(xy)
+        sig = min(max(0.35, 0.5 * thick) / px, len(xy) / 8)
+        c = np.stack([ndi.gaussian_filter1d(xy[:, i], sig, mode="wrap" if closed else "nearest") for i in (0, 1)], 1)
+        if closed:
+            c = np.vstack([c, c[:1]])
+        else:
+            for tip, end, back in ((tip0, 0, min(8, len(c) - 1)), (tip1, -1, -min(9, len(c)))):
+                if tip:   # stretch free ends out to the shape's edge
+                    d = c[end] - c[back]
+                    n = np.linalg.norm(d)
+                    if n > 0:
+                        e = c[end] + d / n * max(0, ray(poly, c[end], d / n, SATIN_MAX) - 0.1)
+                        c = np.vstack([e, c]) if end == 0 else np.vstack([c, e])
+        c = np.array(resample(c, SATIN_STEP))
+        if len(c) < 4:
+            continue
+        t = np.gradient(ndi.gaussian_filter1d(c, max(2, 0.4 * thick / SATIN_STEP), axis=0, mode="wrap" if closed else "nearest"), axis=0)
+        t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9
+        nrm = np.stack([-t[:, 1], t[:, 0]], 1)
+        edge = np.array([poly.boundary.distance(Point(p)) for p in c])
+        # Near a stroke end the closest edge is the end itself, so borrow the width from further in.
+        edge = ndi.maximum_filter1d(edge, 2 * int(thick / SATIN_STEP) + 1, mode="nearest")
+        # Advance more slowly through bends so the outer side stays covered.
+        turn = np.linalg.norm(np.diff(nrm, axis=0), axis=1)
+        w = SATIN_STEP + np.minimum(0.6 * turn * edge[1:], 2.5 * SATIN_STEP)
+        at = np.concatenate([[0], np.cumsum(w)])
+        new = np.linspace(0, at[-1], max(4, math.ceil(at[-1] / SATIN_STEP)))
+        c = np.stack([np.interp(new, at, c[:, i]) for i in (0, 1)], 1)
+        nrm = np.stack([np.interp(new, at, nrm[:, i]) for i in (0, 1)], 1)
+        nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-9
+        edge = np.interp(new, at, edge)
+        zig = []
+        for i, p in enumerate(c):
+            side = 1 if i % 2 else -1
+            w = ray(poly, p, nrm[i] * side, min(max(0.3, edge[i] * 1.4), SATIN_MAX / 2 + 0.3))
+            zig.append(tuple(p + nrm[i] * side * (max(w, 0.25) + PULL)))
+        # The centre run goes out as underlay and the satin sews back over it.
+        runs.append(resample(c, RUN_STITCH)[:-1] + zig[::-1])
+    return runs
+
+
+def coverage(poly, runs):
+    x0, y0, x1, y1 = poly.bounds
+    s = min(10, 1500 / max(x1 - x0, y1 - y0, 1))
+    size = (int((x1 - x0) * s) + 3, int((y1 - y0) * s) + 3)
+    f = lambda pts: [((x - x0) * s + 1, (y - y0) * s + 1) for x, y in pts]
+    want, got = Image.new("1", size), Image.new("1", size)
+    d = ImageDraw.Draw(want)
+    d.polygon(f(poly.exterior.coords), fill=1)
+    for h in poly.interiors:
+        d.polygon(f(h.coords), fill=0)
+    g = ImageDraw.Draw(got)
+    for r in runs:
+        g.line(f(r), fill=1, width=max(1, round(THREAD * s)))
+    want, got = np.asarray(want), np.asarray(got)
+    return (want & got).sum() / max(1, want.sum())
+
+
+def stitch_polygon(poly, angle):
+    """Pick satin or fill for one shape. Returns (kind, underlay runs, top runs)."""
+    solid = parts(poly.buffer(-SATIN_MAX / 2))
+    if not solid:
+        thick = 2 * max_radius(poly)
+        length = poly.area / max(thick, 0.1)
+        # Curved or branching strokes; short stubby shapes fill better.
+        if length > 2 * thick:
+            runs = satin_shape(poly)
+            if runs and coverage(poly, runs) > 0.89:
+                return "satin", [], runs
+        rect = poly.minimum_rotated_rectangle
+        if isinstance(rect, Polygon) and short_side(rect) < SATIN_MAX:
+            q = list(rect.exterior.coords)
+            e = min(((q[0], q[1]), (q[1], q[2])), key=lambda e: math.dist(*e))
+            angle = math.degrees(math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0]))
+    return ("fill", *fill_shape(poly, angle))
+
+
+def short_side(rect):
+    q = list(rect.exterior.coords)
+    return min(math.dist(q[0], q[1]), math.dist(q[1], q[2]))
+
+
+def max_radius(poly):
+    lo, hi = 0.0, SATIN_MAX
+    for _ in range(12):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if poly.buffer(-mid).is_empty else (mid, hi)
+    return lo
+
+
+# ---------- assemble and write ----------
+
+class Writer:
+    def __init__(self, center):
+        self.p, self.c, self.last, self.down = pe.EmbPattern(), center, None, False
+        self.preview = []          # (colour index, [points]) actually sewn
+        self.color = 0
+        self.hits = {}
+
+    def raw(self, pt, keep=False):
+        if self.last is not None and math.dist(pt, self.last) < 0.12:
+            return
+        cell = (int(pt[0] // 1), int(pt[1] // 1))
+        if not keep and self.hits.get(cell, 0) >= MAX_HITS and self.last is not None and math.dist(pt, self.last) < 4:
+            return
+        self.hits[cell] = self.hits.get(cell, 0) + 1
+        self.p.add_stitch_absolute(pe.STITCH, *(round((a - b) * 10) for a, b in zip(pt, self.c)))
+        self.preview[-1][1].append(pt)
+        self.last = pt
+
+    def lock(self, pt, toward):
+        d = math.dist(pt, toward)
+        if d < 0.2:
+            return
+        q = tuple(a + (b - a) * min(0.7, d) / d for a, b in zip(pt, toward))
+        hot = self.hits.get((int(pt[0] // 1), int(pt[1] // 1)), 0) >= MAX_HITS
+        for t in (q, pt) if hot else (q, pt, q, pt):   # lighter knot where it is already dense
+            self.raw(t, keep=True)
+
+    def cut(self):
+        if self.down:
+            pts = self.preview[-1][1]
+            back = next((p for p in reversed(pts) if math.dist(p, pts[-1]) > 0.5), pts[-1])
+            self.lock(pts[-1], back)
+            self.p.trim()
+            self.down = False
+
+    def run(self, pts, inside, reach=25):
+        """Sew a run. `reach` is how far the thread may travel uncut to get to it."""
+        if self.down:
+            gap = math.dist(self.last, pts[0])
+            if gap > 0.8 and not (gap < reach and inside.covers(LineString([self.last, pts[0]]))):
+                self.cut()
+            elif gap > RUN_STITCH:
+                for q in resample([self.last, pts[0]], RUN_STITCH)[1:-1]:
+                    self.raw(q)
+        if not self.down:
+            self.p.add_stitch_absolute(pe.JUMP, *(round((a - b) * 10) for a, b in zip(pts[0], self.c)))
+            self.preview.append((self.color, []))
+            self.last, self.down = None, True
+            self.raw(pts[0])
+            self.lock(pts[0], next((q for q in pts if math.dist(q, pts[0]) > 0.5), pts[-1]))
+        for q in pts:
+            self.raw(q)
+
+    def next_color(self):
+        self.cut()
+        self.p.color_change()
+        self.color += 1
+
+
+def satin_order(runs, pos):
+    """Nearest first, never reversed: the underlay has to sew before the satin."""
+    todo, res = list(runs), []
+    while todo:
+        r = min(todo, key=lambda r: math.dist(pos, r[0]))
+        todo.remove(r); res.append(r); pos = r[-1]
+    return res
+
+
+def convert(src, width=None, height=None, colors=8, angle=45, keep_bg=False, fill_inside=False, item=None, skip=()):
+    """Image in, finished pattern out, with notes on anything worth checking."""
+    global PULL, FILL_SPACING, UNDER_GAP
+    it = ITEMS.get(item) or dict(pull=.18, spacing=.36, under=2.5)
+    PULL, FILL_SPACING, UNDER_GAP = it["pull"], it["spacing"], it["under"]
+    notes = {}
+    rgb, opaque, bg, ppm, blow = load(src, width, height, keep_bg)
+    w, h = rgb.shape[1] / ppm, rgb.shape[0] / ppm
+    if w > MACHINE_W or h > MACHINE_H:
+        raise StitchError(f"Design would be {w:.0f} x {h:.0f} mm; the machine field is {MACHINE_W:.0f} x {MACHINE_H:.0f} mm.")
+    lbl, pal = segment(rgb, opaque, bg, ppm, colors, fill_inside, blow, skip, notes)
+    ids = sorted((c for c in range(len(pal)) if (lbl == c).any()), key=lambda c: -(lbl == c).sum())
+    shapes = [polygons(lbl == c, ppm) for c in ids]
+    layers = []
+    for i, (c, s) in enumerate(zip(ids, shapes)):
+        later = unary_union(shapes[i + 1:])
+        s = s.union(s.buffer(OVERLAP).intersection(later))
+        # Close hairline slivers left where two traced edges nearly coincide.
+        s = s.buffer(0.2).buffer(-0.2)
+        s = unary_union([Polygon(p.exterior, [r for r in p.interiors if Polygon(r).area > 0.3]) for p in parts(s)])
+        ps = [p for p in parts(s) if p.area >= MIN_AREA]
+        if ps:
+            layers.append((pal[c], ps))
+    if not layers:
+        raise StitchError("Nothing big enough to stitch at this size.")
+
+    out = Writer((w / 2, h / 2))
+    stats = []
+    base = Point(w / 2, h)
+    for n, (rgb_c, ps) in enumerate(layers):
+        if n:
+            out.next_color()
+        before = sum(len(p) for _, p in out.preview)
+        kinds = {"satin": 0, "fill": 0}
+        todo = list(ps)
+        pos = out.last or (w / 2, h / 2)
+        while todo:
+            # Hats sew from the bottom middle outward; everything else goes to the nearest shape.
+            p = min(todo, key=lambda q: q.distance(base) if item == "hat" else q.distance(Point(pos)))
+            todo.remove(p)
+            kind, under, top = stitch_polygon(p, angle)
+            kinds[kind] += 1
+            room = p.buffer(0.25)
+            for group in (under, top):
+                for i, r in enumerate(order(group, pos) if kind == "fill" else satin_order(group, pos)):
+                    # Once top stitches are down a long travel would show, so cut instead.
+                    out.run(r, room, 4 if group is top and i else 25); pos = out.last
+        stats.append((rgb_c, sum(len(p) for _, p in out.preview) - before, kinds))
+    out.cut()
+    out.p.end()
+    for rgb_c, *_ in stats:
+        out.p.add_thread({"color": "#%02x%02x%02x" % tuple(rgb_c)})
+    notes.update(layers=layers, item=item, blow=blow, ppm=ppm, no_bg=bool(opaque.all() and bg is None and not keep_bg))
+    return out, stats, w, h, notes
+
+
+def warnings(w, h, notes, fill_inside=False):
+    """Things to look at before sewing. Spots are (x, y, half width, half height) in mm from the design's centre."""
+    out = []
+    at = lambda x, y, rx, ry=None: [round(x - w / 2, 1), round(y - h / 2, 1), round(max(rx, 1.5), 1), round(max(ry or rx, 1.5), 1)]
+    in_ = lambda mm: f"{mm / 25.4:.1f} in"
+    # Lettering: four or more similar-height shapes of one colour sitting on a line.
+    small = None
+    for _, ps in notes["layers"]:
+        b = [p.bounds for p in ps if 1 <= p.bounds[3] - p.bounds[1] < 4.8 and p.bounds[2] - p.bounds[0] < 8]
+        for q in b:
+            hq = q[3] - q[1]
+            row = [r for r in b if abs(r[3] - q[3]) < 0.35 * hq and 0.6 < (r[3] - r[1]) / hq < 1.7]
+            if len(row) >= 4:
+                tall = float(np.median([r[3] - r[1] for r in row]))
+                if small is None or tall < small[0]:
+                    small = (tall, (min(r[0] for r in row), min(r[1] for r in row), max(r[2] for r in row), max(r[3] for r in row)))
+    if small:
+        t, (x0, y0, x1, y1) = small
+        need = math.ceil(w * 5.2 / t / 25.4 * 4) / 4
+        grown = h * need * 25.4 / w
+        fits = need * 25.4 <= MACHINE_W and grown <= (65 if notes["item"] == "hat" else MACHINE_H)
+        out.append(dict(id="text", text=f"This lettering is about {t:.1f} mm tall. Under 5 mm, letters close up and get hard to read."
+                        + (f" Go to {need:g} in wide or remove it." if fits else " There is no room to go bigger here, so remove it or make it larger in the artwork."),
+                        fix=dict(label=f"Make it {need:g} in wide", width=need * 25.4) if fits else None,
+                        spots=[at((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 + 1, (y1 - y0) / 2 + 1)]))
+    lost = notes.get("lost") or []
+    if lost:
+        n = len(lost)
+        out.append(dict(id="lost", text=f"{n} tiny detail{'s were' if n > 1 else ' was'} too small to sew at {in_(w)} and got left out. Compare with your artwork.",
+                        fix=None, spots=[at(*l) for l in lost[:40]]))
+    thin = [p for _, ps in notes["layers"] for p in ps if p.area > 1.5 and p.buffer(-0.4).is_empty]
+    if thin:
+        out.append(dict(id="thin", text=f"{len(thin)} line{'s are' if len(thin) > 1 else ' is'} thinner than 0.8 mm and may look broken. Thicken the artwork or go bigger.",
+                        fix=None, spots=[at((p.bounds[0] + p.bounds[2]) / 2, (p.bounds[1] + p.bounds[3]) / 2, max(p.bounds[2] - p.bounds[0], p.bounds[3] - p.bounds[1]) / 2) for p in thin[:20]]))
+    if notes["item"] == "hat" and h > 65:
+        nw = round(w * 60 / h, 1)
+        out.append(dict(id="hat", text=f"At {in_(h)} tall this is higher than most hat fronts can take, about 2.5 in.",
+                        fix=dict(label=f"Shrink to {in_(nw)} wide", width=nw), spots=[]))
+    if notes.get("blend", 0) > 9:
+        out.append(dict(id="photo", text="This looks like a photo or has soft shading. It will come out as flat blocks of color. Simple artwork sews far better.", fix=None, spots=[]))
+    if notes["blow"] > 3.5 * notes["ppm"] / 10:
+        out.append(dict(id="lowres", text="The image is small for this size, so edges may come out wobbly. Use a bigger copy if you have one.", fix=None, spots=[]))
+    if notes.get("inside", 0) > 4 and not fill_inside:
+        out.append(dict(id="inside", text="Areas inside the design match the background, so they are left as bare fabric.",
+                        fix=dict(label="Sew them", fillInside=True), spots=[]))
+    if notes["no_bg"]:
+        out.append(dict(id="bg", text="No plain background was found, so the whole picture gets sewn, edge to edge.", fix=None, spots=[]))
+    return out
+
+
+def dst_bytes(out, name="design"):
+    out.p.metadata("name", re.sub(r"[^A-Za-z0-9]", "", name)[:16] or "design")
+    f = io.BytesIO()
+    pe.write_dst(out.p, f)
+    return f.getvalue()
+
+
+def web_convert(data, options):
+    """Browser entry point: image bytes and a JSON string in, a dict of plain values out."""
+    o = json.loads(options)
+    try:
+        out, stats, w, h, notes = convert(io.BytesIO(bytes(data)), o.get("width"), o.get("height"), o.get("colors", 8), 45,
+                                          o.get("keepBg", False), o.get("fillInside", False), o.get("item"), o.get("skip", ()))
+    except StitchError as e:
+        return {"error": str(e)}
+    dst = dst_bytes(out, o.get("name", "design"))
+    back = pe.read_dst(io.BytesIO(dst))        # show what is really in the file
+    code = {pe.STITCH: 0, pe.JUMP: 1, pe.TRIM: 1, pe.COLOR_CHANGE: 2}
+    flat = np.array([(x, y, code[c & 0xFF]) for x, y, c in back.stitches if (c & 0xFF) in code], dtype=np.int16)
+    n = back.count_stitch_commands(pe.STITCH)
+    x0, y0, x1, y1 = back.bounds()
+    return {"dst": dst, "path": flat.tobytes(), "info": json.dumps(dict(
+        stitches=n, trims=back.count_stitch_commands(pe.TRIM), w=(x1 - x0) / 10, h=(y1 - y0) / 10,
+        layers=[dict(color="#%02x%02x%02x" % tuple(c), stitches=k) for c, k, _ in stats],
+        warnings=warnings(w, h, notes, o.get("fillInside", False)),
+        advice=advice(o["item"], n) if o.get("item") in ITEMS else None))}
+
+
+def report(dst, out, stats, w, h, extra=()):
+    s = min(16, 2400 / max(w, h)); m = 4
+    im = Image.new("RGB", (int((w + 2 * m) * s), int((h + 2 * m) * s)), (205, 205, 200))
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(0)
+    for c, pts in out.preview:
+        base = np.array(stats[c][0], float)
+        for p, q in zip(pts, pts[1:]):
+            shade = tuple(int(v) for v in np.clip(base * rng.uniform(0.86, 1.0) + rng.uniform(0, 14), 0, 255))
+            d.line([((x + m) * s, (y + m) * s) for x, y in (p, q)], fill=shade, width=max(1, round(THREAD * s)))
+    png = dst.with_name(dst.stem + "_preview.png")
+    im.save(png)
+
+    back = pe.read_dst(str(dst))      # report what is really in the file
+    n = back.count_stitch_commands(pe.STITCH)
+    x0, y0, x1, y1 = back.bounds()
+    lines = [f"{dst.name}", f"Size: {(x1 - x0) / 10:.1f} x {(y1 - y0) / 10:.1f} mm "
+             f"({(x1 - x0) / 254:.2f} x {(y1 - y0) / 254:.2f} in)",
+             f"Stitches: {n:,}   Colour changes: {back.count_color_changes()}   Trims: {back.count_stitch_commands(pe.TRIM)}",
+             "", "Sew order (assign a needle to each):"]
+    for i, (c, k, kinds) in enumerate(stats, 1):
+        lines.append(f"  {i:2}. #%02x%02x%02x  {k:6,} stitches  ({kinds['satin']} satin, {kinds['fill']} fill)  needle ____" % tuple(c))
+    lines += extra
+    txt = dst.with_name(dst.stem + "_threads.txt")
+    txt.write_text("\n".join(lines) + "\n")
+    print("\n".join(lines) + f"\n\nWrote {dst}\n      {png}\n      {txt}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Convert an image to a DST embroidery file.")
+    ap.add_argument("image", type=Path)
+    ap.add_argument("--width", type=length_mm, help="finished width, e.g. 4in or 100mm (default 100mm)")
+    ap.add_argument("--height", type=length_mm, help="finished height; with --width, fits inside both")
+    ap.add_argument("--on", choices=sorted(ITEMS), help="what it is sewn on: tunes the stitches and recommends stabilizer")
+    ap.add_argument("--colors", type=int, default=8, help="most thread colours to use (default 8, up to 15)")
+    ap.add_argument("--angle", type=float, default=45, help="fill stitch angle in degrees (default 45)")
+    ap.add_argument("--keep-background", action="store_true", help="stitch the background too")
+    ap.add_argument("--fill-inside", action="store_true",
+                    help="stitch background-coloured areas enclosed by the design (white eyes, etc.)")
+    ap.add_argument("-o", "--out", type=Path, help="output .dst path (default: out/<image name>.dst)")
+    a = ap.parse_args()
+    if not a.image.is_file():
+        sys.exit(f"No such file: {a.image}")
+    if not 1 <= a.colors <= 15:
+        sys.exit("--colors must be 1 to 15 (the machine has 15 needles)")
+    out, stats, w, h, notes = convert(a.image, a.width, a.height, a.colors, a.angle, a.keep_background, a.fill_inside, a.on)
+    dst = a.out or Path("out") / (a.image.stem + ".dst")
+    if dst.suffix.lower() != ".dst":
+        dst = dst.with_suffix(".dst")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(dst_bytes(out, a.image.stem))
+    extra = []
+    if a.on:
+        r = advice(a.on, out.p.count_stitch_commands(pe.STITCH))
+        extra += ["", f"Sewing on: {r['name']}", f"  Stabilizer: {r['stabilizer']}", f"  Topping: {r['topping'] or 'none'}",
+                  f"  Needle: {r['needle']}", f"  {r['why']} {r['tip']}".replace("   ", "  ")]
+    ws = warnings(w, h, notes, a.fill_inside)
+    if ws:
+        extra += ["", "Check before sewing:"] + [f"  - {x['text']}" for x in ws]
+    report(dst, out, stats, w, h, extra)
+
+
+if __name__ == "__main__":
+    main()

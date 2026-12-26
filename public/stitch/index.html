@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stitch Desk: turn a picture into a DST file</title>
+<meta name="description" content="Drop in a picture, say what you are sewing it on, and get a DST file plus the right stabilizer.">
+<meta name="theme-color" content="#1c2f4a">
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:title" content="Stitch Desk">
+<meta property="og:description" content="Drop in a picture, say what you are sewing it on, and get a DST file plus the right stabilizer.">
+<meta property="og:image" content="https://wesleybard.com/stitch/share/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://wesleybard.com/stitch/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Stitch Desk">
+<meta name="twitter:description" content="Drop in a picture, say what you are sewing it on, and get a DST file plus the right stabilizer.">
+<meta name="twitter:image" content="https://wesleybard.com/stitch/share/og.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <div class="work">
+    <h1>Turn a picture into stitches</h1>
+
+    <section>
+      <h2>Your picture</h2>
+      <button class="pick" id="pick"><img id="thumb" src="sample.png" alt=""><span><b id="picName">Bernese (sample)</b><span id="picHint">Click to choose your own, or drop one anywhere</span></span></button>
+      <input type="file" id="file" accept="image/*,.svg" hidden>
+    </section>
+
+    <section>
+      <h2>What are you sewing it on?</h2>
+      <div class="items" id="items" role="group" aria-label="What are you sewing it on?"></div>
+      <div class="cloth"><span>Fabric color</span><div id="cloths" class="cloths"></div></div>
+    </section>
+
+    <section>
+      <h2>How big?</h2>
+      <div class="sizes" id="sizes" role="group" aria-label="Common sizes"></div>
+      <div class="line">
+        <label>Width <input type="number" id="width" min="0.5" step="0.25" inputmode="decimal"></label>
+        <label><span class="sr">Units</span><select id="unit"><option value="in">inches</option><option value="mm">mm</option></select></label>
+        <span id="tall"></span>
+      </div>
+      <div class="line">
+        <label>Hoop <select id="hoopSel"></select></label>
+        <span id="ownHoop" hidden><label><span class="sr">Hoop width in mm</span><input type="number" id="hw" min="40" max="500"></label> × <label><span class="sr">Hoop height in mm</span><input type="number" id="hh" min="40" max="350"></label> mm</span>
+      </div>
+    </section>
+
+    <section id="checks" hidden><h2>Check before you sew</h2><div id="warns" aria-live="polite"></div></section>
+
+    <section>
+      <h2>What to hoop with</h2>
+      <div class="recipe" id="recipe" aria-live="polite"></div>
+    </section>
+
+    <section>
+      <h2>Thread colors</h2>
+      <ol class="threads" id="threads"></ol>
+      <div class="line"><label>Use at most <input type="number" id="colors" min="1" max="15" value="8"> colors</label></div>
+      <label class="tick"><input type="checkbox" id="fillInside"> Sew areas inside the design that match the background</label>
+      <label class="tick"><input type="checkbox" id="keepBg"> Sew the background too</label>
+      <details><summary>Threads already on the machine</summary>
+        <p>Set the color on each needle once. New designs will use those needles automatically, and it is remembered on this computer.</p>
+        <div class="cones" id="cones"></div>
+      </details>
+    </section>
+
+    <section>
+      <h2>Need other sizes too?</h2>
+      <p class="note">Each size gets its own fresh stitches, so nothing is stretched. Ticked sizes download together.</p>
+      <div id="extra"></div>
+    </section>
+    <p class="fine">Pictures stay on this computer. Nothing is uploaded. Always sew a test on scrap first. Independent tool, not affiliated with any machine maker.</p>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" role="img" aria-label="Preview of the stitches in the hoop"></canvas>
+    <p class="busy" id="busy" role="status"></p>
+    <div class="dock">
+      <div class="player">
+        <button id="play">Watch it sew</button>
+        <input type="range" id="scrub" min="0" max="1" value="1" aria-label="Sewing progress">
+        <button id="zoom" aria-pressed="false">Close-up</button>
+      </div>
+      <div class="finish">
+        <div class="sum"><p id="facts"></p><button class="link" id="look" hidden></button></div>
+        <button id="print">Print sheet</button>
+        <button class="main" id="save" disabled>Download DST</button>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="drop" id="drop" hidden><b>Drop your picture</b></div>
+<section class="sheet" id="sheet"></section>
+<script type="module" src="app.js"></script>
+</body>
+</html>
