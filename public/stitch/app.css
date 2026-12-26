@@ -2,6 +2,8 @@
 :root{--ink:#1c2f4a;--soft:#51627b;--line:#ccd4df;--paper:#fff;--blue:#1f5fbf;--tint:#e8f0fc;--hoop:#14806e;--go:#23790f;--warn:#a8480a;--cloth:#8fa9c4;
   font-family:Gabarito,"Avenir Next",system-ui,sans-serif;font-size:17px}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+button{-webkit-tap-highlight-color:#0000;touch-action:manipulation}
 body{margin:0;color:var(--ink);background:var(--paper);line-height:1.45}
 button,input,select{font:inherit;color:inherit}
 button,summary,select,input[type=checkbox],input[type=color],input[type=range]{cursor:pointer}
@@ -86,14 +88,32 @@ details{margin-top:14px}summary{font-weight:600}details p{font-size:15px;color:v
 .drop{position:fixed;inset:0;z-index:9;background:#1f5fbfe0;color:#fff;display:grid;place-items:center;font-size:44px}
 .sheet{display:none}
 
+/* Phones and small tablets: one column that scrolls normally, with Download always in reach. */
 @media(max-width:900px){
-  main{display:flex;flex-direction:column}
-  .stage{order:-1;top:0;height:56vh;min-height:400px;z-index:3;width:100%}
-  #cv{height:calc(100% - 158px)}
-  .work{padding:22px 18px 40px}h1{font-size:28px}h1 img{width:160px}
-  .dock{left:8px;right:8px;bottom:8px;padding:8px 10px}.finish{margin-top:7px;gap:8px;flex-wrap:wrap}.sum{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:0 10px}.finish p,.dock .link{font-size:14px;line-height:1.3}.finish .main{flex:1}
-  .dock button{padding:7px 10px;font-size:15px}.dock .main{font-size:17px;padding:9px 13px}
+  main{display:flex;flex-direction:column;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .work{display:contents}
+  .work>*{margin-left:18px!important;margin-right:18px!important;order:3}
+  .work>h1,.work>.hello,.work>.first{order:1}
+  h1{font-size:27px;margin-top:20px;gap:2px 10px;flex-wrap:nowrap;white-space:nowrap}h1 img{width:min(150px,40vw)}
+  .hello{margin-top:6px;margin-bottom:20px}
+  .work section{margin-bottom:30px}.work>.first{margin-bottom:18px}
+  .stage{order:2;position:relative;height:auto;margin-bottom:28px;flex:none;overflow:visible}
+  #cv{position:static;display:block;width:100%;height:min(92vw,460px)}
+  .dock{position:static;background:none;box-shadow:none;padding:0 14px 14px}
+  .player{background:#fff;border-radius:14px;padding:9px 11px;gap:10px}
+  .player button{padding:8px 11px;font-size:15px}
+  .finish{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;gap:10px;background:#fff;border-top:1px solid var(--line);
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #1c2f4a26}
+  .finish p,.dock .link{font-size:14px;line-height:1.3}
+  .dock .main{font-size:18px;padding:12px 16px}
+  #print{display:none}
+  .busy{top:12px;width:max-content;font-size:15px}
+  .items button{min-height:82px;padding:8px 4px}
+  .cloth{gap:9px}.cloths{gap:5px}.cloths button,.cloths input{width:25px;height:25px}
+  .threads li{gap:9px}.cones{gap:12px 4px}
+  #checks{scroll-margin-top:14px}
 }
+@media(max-width:360px){h1{font-size:23px}.sizes small{font-size:13px}}
 @media print{main,.drop{display:none!important}.sheet{display:block;color:#000;font-size:11pt}
   .sheet h1{font-size:20pt;margin:0 0 6pt}.sheet img{max-height:3.8in;max-width:100%;display:block;margin:8pt 0}
   .sheet table{border-collapse:collapse;width:100%;margin:8pt 0}.sheet td,.sheet th{border:1px solid #888;padding:4pt 7pt;text-align:left}

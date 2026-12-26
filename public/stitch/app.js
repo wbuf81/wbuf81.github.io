@@ -87,7 +87,7 @@ async function openPicture(file) {
     S.bytes = new Uint8Array(await blob.arrayBuffer());
     S.name = file.name.replace(/\.[^.]+$/, "") || "design";
     S.skip = []; S.skipped = []; S.needles = {};
-    $("thumb").src = url; $("picName").textContent = file.name; $("picHint").textContent = "Click to change it";
+    $("thumb").src = url; $("picName").textContent = file.name; $("picHint").textContent = matchMedia("(pointer: coarse)").matches ? "Tap to change it" : "Click to change it";
     restitch(0); render();
   } catch { busy("This browser cannot open that file. Save the picture as a PNG or JPG and try again.", true); }
 }
@@ -353,6 +353,7 @@ $("print").onclick = () => {
 };
 
 /* ---------- start ---------- */
+if (matchMedia("(pointer: coarse)").matches) $("picHint").textContent = "Tap to choose your own";
 render();
 const un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 Promise.all([fetch("sample.json").then((r) => r.json()), fetch("sample.png").then((r) => r.arrayBuffer())]).then(([j, png]) => {
