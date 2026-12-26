@@ -99,8 +99,8 @@ const WAYS: (Shot & { name: string; line: string })[] = [
 const FAMILY: Shot[] = [
   { file: 'win.png', caption: ['You did it', 'The cousins'], alt: 'You did it! Only 1 try!! New: Lime! Dash’s cousins Harrison and Jeffrey cheering under fireworks, with Cresty in front and Pickle on Jeffrey’s shoulder' },
   { file: 'leaderboard.png', caption: ['Leaderboard', 'Scores made up'], alt: 'The leaderboard for Jingle Jump, fewest tries first, with stars: Harrison 4, Dash 6, Uncle Wes 9, Jeffrey 11, Nana 30' },
-  { file: 'color-lime.png', caption: ['Colours', 'Lime'], alt: 'The menu with Lime picked and a green Cresty running along the bottom' },
-  { file: 'color-gold.png', caption: ['Colours', 'Gold, 9 stars'], alt: 'The menu with Gold picked and a gold Cresty running along the bottom' },
+  { file: 'color-lime.png', caption: ['Colours', 'Lime'], alt: 'The menu with Lime picked, Pickle beside the level he was found in, and a green Cresty running along the bottom' },
+  { file: 'color-gold.png', caption: ['Colours', 'Gold, 9 stars'], alt: 'The menu with Gold picked, Pickle beside the level he was found in, and a gold Cresty running along the bottom' },
 ];
 
 const IDEAS: Shot[] = [
