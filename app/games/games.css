@@ -66,6 +66,9 @@
 .wb .gm-hole figcaption span:first-child { color: var(--ink); }
 .wb .gm-credit { margin: 26px 0 0; font: 400 11px var(--mono); letter-spacing: .02em; color: var(--ink-3); }
 
+/* A piece of a level as it is typed (Cresty Dash): the letters on a screen-coloured ground. */
+.wb .gm-level { display: inline-block; max-width: 100%; margin: 16px 0 0; padding: 16px 20px; overflow-x: auto; background: var(--screen); color: var(--screen-ink); font: 500 18px/1.25 var(--mono); letter-spacing: .35em; }
+
 /* The closing note: a card, not a link. */
 /* Jump links to the page's sections, under the facts strip. A heading lands a little below the top of the window. */
 .wb .gm-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 30px; }
