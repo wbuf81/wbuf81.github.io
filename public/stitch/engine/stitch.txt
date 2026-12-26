@@ -23,6 +23,7 @@ from shapely import affinity
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 from skimage import color, measure, morphology
+from skimage.graph import route_through_array
 
 MACHINE_W, MACHINE_H = 500.0, 350.0   # listed S-1501 field, about 20 x 14 in
 FILL_SPACING = 0.36    # distance between fill rows
@@ -560,6 +561,43 @@ def max_radius(poly):
 
 # ---------- assemble and write ----------
 
+class Room:
+    """One shape the thread may travel inside, so hops between runs stay hidden instead of being cut."""
+    def __init__(self, poly):
+        self.poly, self.grid = poly.buffer(0.25), None
+
+    def way(self, a, b, reach):
+        """Points from a to b without leaving the shape, or None if that takes more than `reach` mm."""
+        if math.dist(a, b) > reach:
+            return None
+        if self.poly.covers(LineString([a, b])):
+            return [a, b]
+        if self.grid is None:
+            x0, y0, x1, y1 = self.poly.bounds
+            self.s = max(0.5, max(x1 - x0, y1 - y0) / 250)
+            self.o = (x0, y0)
+            im = Image.new("L", (int((x1 - x0) / self.s) + 2, int((y1 - y0) / self.s) + 2))
+            d = ImageDraw.Draw(im)
+            f = lambda r: [((x - x0) / self.s, (y - y0) / self.s) for x, y in r.coords]
+            d.polygon(f(self.poly.exterior), fill=1)
+            for h in self.poly.interiors:
+                d.polygon(f(h), fill=0)
+            m = np.asarray(im) > 0
+            depth = ndi.distance_transform_edt(m) * self.s
+            self.grid = np.where(m, 1 + 1.5 * np.exp(-depth), -1)     # prefer staying off the edge
+            self.near = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True)
+        cell = lambda p: tuple(int(v) for v in self.near[(slice(None),) + tuple(
+            min(n - 1, max(0, round((p[i] - self.o[i]) / self.s))) for i, n in ((1, self.grid.shape[0]), (0, self.grid.shape[1])))])
+        try:
+            path, _ = route_through_array(self.grid, cell(a), cell(b), fully_connected=True, geometric=True)
+        except ValueError:
+            return None
+        mid = [(x * self.s + self.o[0], y * self.s + self.o[1]) for y, x in path[1:-1]]
+        line = LineString([a, *mid, b]).simplify(self.s * 0.4)
+        if line.length > reach or not self.poly.covers(line):
+            return None
+        return list(line.coords)
+
 class Writer:
     def __init__(self, center):
         self.p, self.c, self.last, self.down = pe.EmbPattern(), center, None, False
@@ -599,10 +637,11 @@ class Writer:
         """Sew a run. `reach` is how far the thread may travel uncut to get to it."""
         if self.down:
             gap = math.dist(self.last, pts[0])
-            if gap > 0.8 and not (gap < reach and inside.covers(LineString([self.last, pts[0]]))):
+            way = inside.way(self.last, pts[0], reach) if gap > 0.8 else None
+            if gap > 0.8 and way is None:
                 self.cut()
             elif gap > RUN_STITCH:
-                for q in resample([self.last, pts[0]], RUN_STITCH)[1:-1]:
+                for q in resample(way, RUN_STITCH)[1:-1]:
                     self.raw(q)
         if not self.down:
             self.p.add_stitch_absolute(pe.JUMP, *(round((a - b) * 10) for a, b in zip(pts[0], self.c)))
@@ -670,11 +709,11 @@ def convert(src, width=None, height=None, colors=8, angle=45, keep_bg=False, fil
             todo.remove(p)
             kind, under, top = stitch_polygon(p, angle)
             kinds[kind] += 1
-            room = p.buffer(0.25)
+            room = Room(p)
             for group in (under, top):
                 for i, r in enumerate(order(group, pos) if kind == "fill" else satin_order(group, pos)):
-                    # Once top stitches are down a long travel would show, so cut instead.
-                    out.run(r, room, 4 if group is top and i else 25); pos = out.last
+                    # Underlay travel gets covered. Once top stitches are down a long one would show, so cut instead.
+                    out.run(r, room, 8 if group is top and i else 60); pos = out.last
         stats.append((rgb_c, sum(len(p) for _, p in out.preview) - before, kinds))
     out.cut()
     out.p.end()
