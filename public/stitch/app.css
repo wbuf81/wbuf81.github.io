@@ -27,6 +27,25 @@ h2{font-size:20px;margin:0 0 11px;font-weight:650}
 .pick img{width:76px;height:76px;object-fit:contain;flex:none}
 .pick b{display:block;font-size:18px;font-weight:650;overflow-wrap:anywhere}.pick span span{color:var(--soft);font-size:15px}
 
+.examples{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:11px;font-size:15px;color:var(--soft)}
+.examples button{background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:99px;padding:6px 13px}
+.styles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.styles button{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;line-height:1.25}
+.styles b{display:block;font-weight:650}.styles small{color:var(--soft);font-size:14px}
+.examples button:hover,.styles button:hover{border-color:var(--blue)}
+
+/* outline the head, then tap the eyes */
+.tracer{border:0;padding:0;border-radius:16px;color:var(--ink);width:min(880px,96vw);max-width:none;max-height:none;height:min(860px,94vh);height:min(860px,94dvh);overflow:hidden}
+.tracer[open]{display:flex;flex-direction:column}.tracer::backdrop{background:#101b2dcc}
+.trHead{padding:16px 20px 10px}.trHead h2{margin:0 0 3px;font-size:23px}.trHead h2:focus{outline:0}.trHead p{margin:0;color:var(--soft)}
+.trPic{flex:1;min-height:0;background:#22314a;display:grid;place-items:center;overflow:hidden}
+#trCv{touch-action:none;cursor:crosshair;display:block;user-select:none;-webkit-user-select:none}
+.trBar{padding:12px 20px calc(12px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.trBar label{display:flex;gap:10px;align-items:center;flex:1 1 190px}.trBar input{flex:1;min-width:0;accent-color:var(--blue)}
+.trBtns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.trBar button{background:#fff;border:1.5px solid #97a3b4;border-radius:10px;padding:9px 14px;font-weight:600}
+.trBar .main{background:var(--go);border-color:var(--go);color:#fff}
+
 .items{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .items button,.sizes button{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:9px 6px;font-size:15px;line-height:1.2}
 .items button{display:flex;flex-direction:column;align-items:center;gap:5px;min-height:88px;justify-content:center}
@@ -112,6 +131,9 @@ details{margin-top:14px}summary{font-weight:600}details p{font-size:15px;color:v
   .cloth{gap:9px}.cloths{gap:5px}.cloths button,.cloths input{width:25px;height:25px}
   .threads li{gap:9px}.cones{gap:12px 4px}
   #checks{scroll-margin-top:14px}
+  .tracer{width:100vw;height:100vh;height:100dvh;border-radius:0;margin:0}
+  .trHead{padding:calc(12px + env(safe-area-inset-top)) 16px 9px}.trBar{padding-left:14px;padding-right:14px}.trBtns{margin:0;width:100%}
+  .trBar button{padding:10px 11px;font-size:15px}.trBtns .main{margin-left:auto}
 }
 @media(max-width:360px){h1{font-size:23px}.sizes small{font-size:13px}}
 @media print{main,.drop{display:none!important}.sheet{display:block;color:#000;font-size:11pt}

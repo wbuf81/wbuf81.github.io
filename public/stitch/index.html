@@ -31,8 +31,14 @@
 
     <section class="first">
       <h2>Your picture</h2>
-      <button class="pick" id="pick"><img id="thumb" src="sample.png" alt=""><span><b id="picName">Wes’s Bernese</b><span id="picHint">Click to choose your own, or drop one anywhere</span></span></button>
+      <button class="pick" id="pick"><img id="thumb" src="sample.png" alt=""><span><b id="picName">Simple Daisy</b><span id="picHint">Click to choose your own, or drop one anywhere</span></span></button>
       <input type="file" id="file" accept="image/*,.svg" hidden>
+      <div class="examples" id="examples"><span>Examples:</span><button data-ex="simple" aria-pressed="true">Simple Daisy</button><button data-ex="fur" aria-pressed="false">Detailed Daisy</button></div>
+      <div class="styles" id="styles" role="group" aria-label="What kind of picture is it?">
+        <button data-pet="0" aria-pressed="true"><b>Artwork or logo</b><small>Clean shapes, flat colors</small></button>
+        <button data-pet="1" aria-pressed="false"><b>Pet photo</b><small>Stitches follow the fur</small></button>
+      </div>
+      <button class="link" id="retrace" hidden>Change the outline or eyes</button>
     </section>
 
     <section>
@@ -66,8 +72,8 @@
       <h2>Thread colors</h2>
       <ol class="threads" id="threads"></ol>
       <div class="line"><label>Use at most <input type="number" id="colors" min="1" max="15" value="8"> colors</label></div>
-      <label class="tick"><input type="checkbox" id="fillInside"> Sew areas inside the design that match the background</label>
-      <label class="tick"><input type="checkbox" id="keepBg"> Sew the background too</label>
+      <div id="artOnly"><label class="tick"><input type="checkbox" id="fillInside"> Sew areas inside the design that match the background</label>
+      <label class="tick"><input type="checkbox" id="keepBg"> Sew the background too</label></div>
       <details><summary>Threads already on the machine</summary>
         <p>Set the color on each needle once. New designs will use those needles automatically, and it is remembered on this computer.</p>
         <div class="cones" id="cones"></div>
@@ -100,6 +106,14 @@
     </div>
   </div>
 </main>
+<dialog class="tracer" id="tracer" aria-labelledby="trTitle">
+  <div class="trHead"><h2 id="trTitle" tabindex="-1" autofocus></h2><p id="trHelp"></p></div>
+  <div class="trPic" id="trPic"><canvas id="trCv"></canvas></div>
+  <div class="trBar">
+    <label id="trSizeL" hidden>Eye size <input type="range" id="trSize" min="0.008" max="0.2" step="0.002"></label>
+    <span class="trBtns"><button id="trCancel">Cancel</button><button id="trRedo">Start over</button><button id="trWhole">Use the whole picture</button><button class="main" id="trNext"></button></span>
+  </div>
+</dialog>
 <div class="drop" id="drop" hidden><b>Drop your picture</b></div>
 <section class="sheet" id="sheet"></section>
 <script type="module" src="app.js"></script>

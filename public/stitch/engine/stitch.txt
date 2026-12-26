@@ -22,7 +22,8 @@ from scipy.cluster.vq import kmeans2
 from shapely import affinity
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
-from skimage import color, measure, morphology
+from scipy.spatial import cKDTree
+from skimage import color, exposure, measure, morphology
 from skimage.graph import route_through_array
 
 MACHINE_W, MACHINE_H = 500.0, 350.0   # listed S-1501 field, about 20 x 14 in
@@ -723,8 +724,345 @@ def convert(src, width=None, height=None, colors=8, angle=45, keep_bg=False, fil
     return out, stats, w, h, notes
 
 
+# ---------- pet photos: stitches that follow the fur ----------
+
+BIG_EYE = 5            # mm radius from which the photo's own eye detail is kept, with only a glint added
+FUR_GAP = 0.36         # spacing between strands
+SCRAP = 6              # patches smaller than this many mm2 join their surroundings
+SHOW_LIMIT = 120        # how visible an uncut hop may be: colour difference x mm
+
+
+def cut_out(rgb, alpha, trace):
+    """The animal's mask: a transparent picture as it is, or a rough trace pulled in to the real edge."""
+    H, W = rgb.shape[:2]
+    clear = (alpha < 128).mean() > 0.03
+    if not trace:
+        if not clear:
+            raise StitchError("Trace around the head first, so the background gets left out.")
+        m = alpha > 127
+    else:
+        im = Image.new("1", (W, H))
+        ImageDraw.Draw(im).polygon([(x * W, y * H) for x, y in trace], fill=1)
+        m = np.asarray(im) & (alpha > 127)
+        if m.sum() < 400:
+            raise StitchError("That outline is too small. Trace all the way around the head.")
+        size = math.sqrt(m.sum())
+        if not clear:
+            # Near the line, side with whichever colours (just inside or just outside) each pixel resembles.
+            lab = color.rgb2lab(rgb)
+            d = ndi.distance_transform_edt(m) - ndi.distance_transform_edt(~m)
+            band = 0.06 * size
+            Y, X = np.mgrid[0:m.shape[0], 0:m.shape[1]] * (70 / size)      # nearby colours count for more
+            feat = np.dstack([lab, Y, X])
+            ins, out = feat[(d > band) & (d < 5 * band)], feat[(d < -0.5 * band) & (d > -4 * band)]
+            if len(ins) > 200 and len(out) > 200:
+                rng = np.random.default_rng(0)
+                near = np.abs(d) <= band
+                far = [cKDTree(px[rng.choice(len(px), min(5000, len(px)), replace=False)]).query(feat[near], k=5)[0].mean(1) for px in (ins, out)]
+                vote = np.zeros(m.shape)
+                vote[near] = np.clip((far[1] - far[0]) / 14, -1, 1)
+                m = ndi.gaussian_filter(np.where(near, vote + 0.5 * d / band, np.sign(d)), 0.006 * size + 0.5) > 0
+    m = ndi.binary_fill_holes(ndi.binary_opening(m, iterations=max(1, int(0.004 * math.sqrt(m.sum())))))
+    comp, n = ndi.label(m)
+    if not n:
+        raise StitchError("Nothing was left inside that outline. Try tracing again.")
+    return comp == np.bincount(comp[comp > 0]).argmax()
+
+
+def fur_palette(lab, mask, k, skip):
+    """Thread shades from the photo, dark to light. Small but distinct colours survive the merging."""
+    rng = np.random.default_rng(1)
+    pool = lab[mask]
+    pool = pool[rng.choice(len(pool), min(30000, len(pool)), replace=False)]
+    c, who = kmeans2(pool, 36, minit="++", iter=20, **KSEED)
+    n = np.bincount(who, minlength=36).astype(float)
+    c, n = c[n > 0], n[n > 0]
+    vivid = lambda q: 1 + np.hypot(q[1], q[2]) / 15      # so tan does not get averaged into mud
+    for hexa in skip:
+        t = color.rgb2lab(np.array([[[int(hexa[i:i + 2], 16) / 255 for i in (1, 3, 5)]]]))[0, 0]
+        keep = color.deltaE_ciede2000(c, t[None]) > 7
+        if keep.sum() >= 2:
+            c, n = c[keep], n[keep]
+    while len(c) > 2:
+        d = color.deltaE_ciede2000(c[:, None], c[None])
+        np.fill_diagonal(d, np.inf)
+        cost = d * (np.minimum(n[:, None], n[None]) / n.sum() + 2e-4) ** 0.3
+        if len(c) <= k and d.min() > 6:
+            break
+        i, j = np.unravel_index((cost if len(c) > k else d).argmin(), d.shape)
+        a, b = n[i] * vivid(c[i]), n[j] * vivid(c[j])
+        new = (c[i] * a + c[j] * b) / (a + b)
+        keep = [q for q in range(len(c)) if q not in (i, j)]
+        c, n = np.vstack([c[keep], new]), np.append(n[keep], n[i] + n[j])
+    return c[np.argsort(c[:, 0])]
+
+
+class Under:
+    """Finds a hidden way to the next strand: free where a later colour will cover it, costly where it would show."""
+    CELL = 0.5
+
+    def __init__(self, lbl, mask, pal, ppm):
+        step = max(1, round(self.CELL * ppm))
+        self.u, self.ppm = step / ppm, ppm
+        self.lbl, self.ok = lbl[step // 2::step, step // 2::step], mask[step // 2::step, step // 2::step]
+        self.diff = color.deltaE_ciede2000(pal[:, None], pal[None])
+
+    def layer(self, i, tone=None):
+        see = self.diff[i][self.lbl] if tone is None else tone[self.lbl]
+        self.show = np.where(self.lbl > i, 0, see) if i < len(self.diff) else see
+        self.cost = np.where(self.ok, 1 + self.show * 0.5, -1)
+
+    def way(self, a, b, reach):
+        gap = math.dist(a, b)
+        if gap < 1.3:
+            return [a, b]
+        if gap > reach:
+            return None
+        pad = 10 / self.u
+        p, q = [(v[1] / self.u, v[0] / self.u) for v in (a, b)]
+        lo = [max(0, int(min(p[i], q[i]) - pad)) for i in (0, 1)]
+        hi = [min(self.cost.shape[i], int(max(p[i], q[i]) + pad) + 1) for i in (0, 1)]
+        win = self.cost[lo[0]:hi[0], lo[1]:hi[1]]
+        cell = lambda v: tuple(int(min(max(v[i] - lo[i], 0), win.shape[i] - 1)) for i in (0, 1))
+        p, q = cell(p), cell(q)
+        if win[p] < 0 or win[q] < 0:
+            return None
+        try:
+            path, _ = route_through_array(win, p, q, fully_connected=True, geometric=True)
+        except ValueError:
+            return None
+        seen = sum(self.show[y + lo[0], x + lo[1]] for y, x in path) * self.u
+        if seen > SHOW_LIMIT:
+            return None
+        mid = [((x + lo[1] + 0.5) * self.u, (y + lo[0] + 0.5) * self.u) for y, x in path[1:-1]]
+        return list(LineString([a, *mid, b]).simplify(self.u * 0.6).coords)
+
+
+def strands(region, mask, ux, uy, ppm, rng):
+    """Evenly spaced lines running with the fur through one colour's area, in uneven stitch lengths."""
+    H, W = region.shape
+    r = FUR_GAP * ppm * 0.62
+    R_ = int(r) + 1
+    yy, xx = np.mgrid[-R_:R_ + 1, -R_:R_ + 1]
+    dot = yy ** 2 + xx ** 2 <= r * r
+    busy = np.zeros((H + 2 * R_, W + 2 * R_), bool)
+    ys, xs = np.where(region)
+    step, out = 2.0, []
+    ux_, uy_, reg, msk = ux.tolist(), uy.tolist(), region, mask
+    for q in rng.permutation(len(ys)):
+        y0, x0 = int(ys[q]), int(xs[q])
+        if busy[y0 + R_, x0 + R_]:
+            continue
+        halves = []
+        for sign in (1, -1):
+            x, y, px, py = float(x0), float(y0), sign * ux_[y0][x0], sign * uy_[y0][x0]
+            pts, spare = [], int(rng.uniform(0.2, 0.9) * ppm / step)   # overshoot a little so shades feather
+            for _ in range(int(16 * ppm / step)):
+                iy, ix = int(y + 0.5), int(x + 0.5)
+                if not (0 <= iy < H and 0 <= ix < W) or not msk[iy, ix] or busy[iy + R_, ix + R_]:
+                    break
+                if not reg[iy, ix]:
+                    spare -= 1
+                    if spare < 0:
+                        break
+                pts.append((x, y))
+                vx, vy = ux_[iy][ix], uy_[iy][ix]
+                if vx * px + vy * py < 0:
+                    vx, vy = -vx, -vy
+                px, py = 0.6 * px + 0.4 * vx, 0.6 * py + 0.4 * vy
+                k = math.hypot(px, py) + 1e-9
+                px, py = px / k, py / k
+                x, y = x + step * px, y + step * py
+            halves.append(pts)
+        line = halves[1][::-1] + halves[0][1:]
+        for x, y in line:
+            iy, ix = int(y + 0.5), int(x + 0.5)
+            busy[iy:iy + 2 * R_ + 1, ix:ix + 2 * R_ + 1] |= dot
+        ln = len(line) * step / ppm
+        if ln < 1.5:
+            continue
+        t = [0.0]
+        while t[-1] < ln:
+            t.append(t[-1] + rng.uniform(2.2, 4.2))
+        if len(t) > 2 and ln - t[-2] < 1:
+            t.pop(-2)
+        idx = dict.fromkeys(min(int(v * ppm / step), len(line) - 1) for v in t)
+        run = [(line[i][0] / ppm, line[i][1] / ppm) for i in idx]
+        if len(run) > 1:
+            out.append(run)
+    return out
+
+
+def chain(runs, pos):
+    """Nearest-end-first order; strands may be sewn from either end."""
+    if not runs:
+        return []
+    ends = np.array([e for r in runs for e in (r[0], r[-1])])
+    alive, tree, out = np.ones(len(ends), bool), cKDTree(ends), []
+    for _ in runs:
+        k = 12
+        while True:
+            idx = np.atleast_1d(tree.query(pos, k=min(k, len(ends)))[1])
+            idx = idx[alive[idx]]
+            if len(idx):
+                break
+            k *= 4
+        e = int(idx[0])
+        r = runs[e // 2] if e % 2 == 0 else runs[e // 2][::-1]
+        alive[e // 2 * 2:e // 2 * 2 + 2] = False
+        out.append(r)
+        pos = r[-1]
+    return out
+
+
+def convert_pet(src, width, height, colors=9, trace=None, eyes=(), item=None, skip=()):
+    """Photo of an animal in, fur-style embroidery out. Trace and eyes are fractions of the picture's width and height."""
+    global PULL
+    PULL = (ITEMS.get(item) or {"pull": 0.18})["pull"]
+    pic = ImageOps.exif_transpose(Image.open(src)).convert("RGBA")
+    if max(pic.size) > 1400:
+        pic.thumbnail((1400, 1400), Image.LANCZOS)
+    a = np.asarray(pic)
+    m = cut_out(a[..., :3], a[..., 3], trace)
+    ys, xs = np.where(m)
+    box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+    bw, bh = box[2] - box[0], box[3] - box[1]
+    mm = min(s for s in (width and width / bw, height and height / bh) if s) if width or height else 127 / bw
+    w, h = bw * mm, bh * mm
+    if w > MACHINE_W or h > MACHINE_H:
+        raise StitchError(f"Design would be {w:.0f} x {h:.0f} mm; the machine field is {MACHINE_W:.0f} x {MACHINE_H:.0f} mm.")
+    ppm = min(8.0, max(6.0, 1000 / max(w, h)))
+    size = (round(w * ppm), round(h * ppm))
+    grow = lambda im, how: np.asarray(im.crop(box).resize(size, how))
+    # Bleed the animal's colours outward first, so no background tints the edge.
+    ix = ndi.distance_transform_edt(~ndi.binary_erosion(m, iterations=1), return_distances=False, return_indices=True)
+    rgb = grow(Image.fromarray(a[..., :3][ix[0], ix[1]]), Image.BICUBIC)
+    mask = grow(Image.fromarray((m * 255).astype(np.uint8)), Image.BICUBIC) > 127
+    H, W = mask.shape
+    lab = color.rgb2lab(rgb)
+    lab = np.stack([ndi.median_filter(lab[..., c], 3) for c in range(3)], -1)
+    even = exposure.equalize_adapthist(np.clip(lab[..., 0] / 100, 0, 1), kernel_size=max(8, W // 5), clip_limit=0.008) * 100
+    lab[..., 0] = np.clip(50 + (0.6 * lab[..., 0] + 0.4 * even - 50) * 1.12, 3, 97)
+    lab[..., 1:] *= (1.45 - 0.75 * np.clip((lab[..., 0] - 60) / 30, 0, 1))[..., None]     # richer colours, but whites stay white
+
+    # Which way the fur runs, from the picture's own texture. Calm areas borrow from their surroundings.
+    g = ndi.gaussian_filter(lab[..., 0], 0.35 * ppm)
+    gx, gy = ndi.sobel(g, 1), ndi.sobel(g, 0)
+    ten = [sum(k * ndi.gaussian_filter(v * mask, r * ppm) for k, r in ((1, 0.8), (0.25, 4))) for v in (gx * gx, gy * gy, gx * gy)]
+    turn = 0.5 * np.arctan2(2 * ten[2], ten[0] - ten[1]) + np.pi / 2
+    ux, uy = np.cos(turn), np.sin(turn)
+
+    pal = fur_palette(lab, mask, min(max(3, colors), 13 if eyes else 15), skip)
+    spots = [((x * pic.width - box[0]) * mm, (y * pic.height - box[1]) * mm, max(1.2, r * pic.width * mm)) for x, y, r in eyes]
+    Y, X = np.mgrid[0:H, 0:W] / ppm
+    iris = []
+    for ex, ey, r in spots:
+        d = np.hypot(X - ex, Y - ey)
+        near = lab[(d < r) & (d > 0.3 * r) & mask]
+        mid = near[(near[:, 0] > np.percentile(near[:, 0], 35)) & (near[:, 0] < np.percentile(near[:, 0], 85))] if len(near) > 20 else near
+        iris.append(np.median(mid, axis=0) if len(mid) else pal[0])
+        if r > BIG_EYE:
+            continue
+        lab[((X - ex) / (1.45 * r)) ** 2 + ((Y - ey) / (1.28 * r)) ** 2 < 1] = pal[0]
+    score = np.stack([ndi.gaussian_filter(np.linalg.norm(lab - c, axis=2), 0.22 * ppm) for c in pal], -1)
+    lbl = score.argmin(-1)
+    lbl = np.where(mask, drop_halos(np.where(mask, lbl, 0), pal, 1.2 * ppm), lbl)
+    for _ in range(2):          # fold scraps into whatever surrounds them: each scrap costs a stop
+        scrap = np.zeros((H, W), bool)
+        for i in range(len(pal)):
+            comp, n = ndi.label((lbl == i) & mask)
+            if n:
+                sz = np.bincount(comp.ravel()); sz[0] = 1 << 30
+                scrap |= (sz < SCRAP * ppm ** 2)[comp]
+        if scrap.any() and (mask & ~scrap).any():
+            ix = ndi.distance_transform_edt(scrap | ~mask, return_distances=False, return_indices=True)
+            lbl = np.where(scrap, lbl[ix[0], ix[1]], lbl)
+    used = [i for i in range(len(pal)) if ((lbl == i) & mask).any()]
+    lbl, pal = np.searchsorted(used, np.where(np.isin(lbl, used), lbl, used[0])), pal[used]
+
+    rng = np.random.default_rng(3)
+    out, stats, hexes = Writer((w / 2, h / 2)), [], []
+    under = Under(lbl, mask, pal, ppm)
+    dark = pal[:, 0] < max(38, pal[0, 0] + 12)
+    total = mask.sum()
+    shade = lambda c: (np.clip(color.lab2rgb(c[None, None])[0, 0], 0, 1) * 255).round().astype(int)
+
+    def start(c):
+        if stats:
+            out.next_color()
+        stats.append([shade(c), sum(len(p) for _, p in out.preview), {"satin": 0, "fill": 0}])
+
+    def done():
+        stats[-1][1] = sum(len(p) for _, p in out.preview) - stats[-1][1]
+
+    for i, c in enumerate(pal):
+        start(c)
+        area = (lbl == i) & mask
+        # A cross-grain base: one shared dark one under all the dark fur, then one per large light area.
+        base = dark[lbl] & mask if i == 0 else area if not dark[i] and area.sum() > 0.05 * total else None
+        under.layer(i)
+        if base is not None:
+            solid = ndi.binary_opening(base, iterations=max(1, int(0.6 * ppm)))
+            rows = []
+            for part in parts(polygons(solid, ppm).buffer(-0.3)):
+                if part.area > 12:
+                    rows += fill(part, 20, 0.55 if i == 0 else 0.9, 3.4, 0)
+            for r in chain(rows, out.last or (0, 0)):
+                out.run(r, under, 70)
+        for r in chain(strands(ndi.binary_dilation(area, iterations=2) & mask, mask, ux, uy, ppm, rng), out.last or (w / 2, 0)):
+            out.run(r, under, 70)
+        done()
+
+    if spots:                    # eyes last and crisp, reusing threads already on the machine where they match
+        disc = lambda x, y, r: Point(x, y).buffer(r, 24)
+        brown = color.rgb2lab(np.array([[[0.43, 0.24, 0.12]]]))[0, 0]
+        tint = np.median(iris, axis=0)
+        if tint[0] < 24:         # very dark eyes still need to read as eyes
+            tint = brown
+        tint = np.array([max(tint[0], pal[0][0] + 22), *(tint[1:] * 1.25)])      # lift the iris off the pupil
+        light = pal[-1] if pal[-1][0] > 80 else np.array([95.0, 0, 3])
+        near = pal[color.deltaE_ciede2000(pal, tint[None]).argmin()]
+        if color.deltaE_ciede2000(near, tint) < 7:
+            tint = near
+        for c, make in ((tint, lambda x, y, r: disc(x, y, r)), (pal[0], lambda x, y, r: disc(x, y, 0.6 * r)),
+                        (light, lambda x, y, r: disc(x + 0.27 * r, y - 0.32 * r, min(1.6, max(0.55, 0.26 * r))))):
+            glint = c is light
+            these = [e for e in spots if glint or e[2] <= BIG_EYE]
+            if not these:
+                continue
+            start(c)
+            for e in these:
+                poly = make(*e)
+                room = Room(poly)
+                _, un, top = stitch_polygon(poly, 0)
+                for r in [*un, *top]:
+                    out.run(r, room)
+            done()
+    out.cut()
+    out.p.end()
+    for c, *_ in stats:
+        out.p.add_thread({"color": "#%02x%02x%02x" % tuple(c)})
+    notes = dict(pet=True, item=item, w=w, h=h, eyes=len(spots), sharp=1 / mm)
+    return out, [tuple(s) for s in stats], w, h, notes
+
+
+def pet_warnings(w, h, notes):
+    out = []
+    if w < 88:
+        out.append(dict(id="small", text="Fur detail blurs together below about 3.5 in wide.", fix=dict(label="Make it 4 in wide", width=101.6), spots=[]))
+    if notes["item"] == "hat" and h > 65:
+        out.append(dict(id="hat", text="This is taller than most hat fronts can take, about 2.5 in, and a pet portrait loses its detail that small. A patch sewn flat and added to the hat works better.", fix=None, spots=[]))
+    if not notes["eyes"]:
+        out.append(dict(id="eyes", text="No eyes are marked. Marking them makes the biggest difference to how alive it looks.", fix=dict(label="Mark the eyes", trace=True), spots=[]))
+    if notes["sharp"] < 2.2:
+        out.append(dict(id="lowres", text="The head is small in this photo, so fine detail is missing. Use a closer or bigger photo if you have one.", fix=None, spots=[]))
+    return out
+
+
 def warnings(w, h, notes, fill_inside=False):
     """Things to look at before sewing. Spots are (x, y, half width, half height) in mm from the design's centre."""
+    if notes.get("pet"):
+        return pet_warnings(w, h, notes)
     out = []
     at = lambda x, y, rx, ry=None: [round(x - w / 2, 1), round(y - h / 2, 1), round(max(rx, 1.5), 1), round(max(ry or rx, 1.5), 1)]
     in_ = lambda mm: f"{mm / 25.4:.1f} in"
@@ -762,7 +1100,7 @@ def warnings(w, h, notes, fill_inside=False):
         out.append(dict(id="hat", text=f"At {in_(h)} tall this is higher than most hat fronts can take, about 2.5 in.",
                         fix=dict(label=f"Shrink to {in_(nw)} wide", width=nw), spots=[]))
     if notes.get("blend", 0) > 9:
-        out.append(dict(id="photo", text="This looks like a photo or has soft shading. It will come out as flat blocks of color. Simple artwork sews far better.", fix=None, spots=[]))
+        out.append(dict(id="photo", text="This looks like a photo or has soft shading. It will come out as flat blocks of color. Simple artwork sews far better. For a pet, use the pet photo setting.", fix=dict(label="It’s a pet photo", pet=True), spots=[]))
     if notes["blow"] > 3.5 * notes["ppm"] / 10:
         out.append(dict(id="lowres", text="The image is small for this size, so edges may come out wobbly. Use a bigger copy if you have one.", fix=None, spots=[]))
     if notes.get("inside", 0) > 4 and not fill_inside:
@@ -784,8 +1122,12 @@ def web_convert(data, options):
     """Browser entry point: image bytes and a JSON string in, a dict of plain values out."""
     o = json.loads(options)
     try:
-        out, stats, w, h, notes = convert(io.BytesIO(bytes(data)), o.get("width"), o.get("height"), o.get("colors", 8), 45,
-                                          o.get("keepBg", False), o.get("fillInside", False), o.get("item"), o.get("skip", ()))
+        if o.get("pet"):
+            out, stats, w, h, notes = convert_pet(io.BytesIO(bytes(data)), o.get("width"), o.get("height"), o.get("colors", 9),
+                                                  o.get("trace"), o.get("eyes", ()), o.get("item"), o.get("skip", ()))
+        else:
+            out, stats, w, h, notes = convert(io.BytesIO(bytes(data)), o.get("width"), o.get("height"), o.get("colors", 8), 45,
+                                              o.get("keepBg", False), o.get("fillInside", False), o.get("item"), o.get("skip", ()))
     except StitchError as e:
         return {"error": str(e)}
     dst = dst_bytes(out, o.get("name", "design"))

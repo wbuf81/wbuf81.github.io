@@ -21,7 +21,7 @@ const MARGIN = 8;        // mm kept clear inside the hoop edge
 const CLOTHS = ["#8fa9c4", "#f3f3f0", "#1f2024", "#9a9da3", "#1d2c4d", "#a11f2c", "#2d5d3f", "#e8c9a4"];
 
 const S = {
-  bytes: null, name: "bernese", item: null, width: 127, height: null, unit: store.get("unit", "in"), preset: null,
+  bytes: null, name: "simple-daisy", example: "simple", pet: false, trace: null, eyes: [], item: null, width: 127, height: null, unit: store.get("unit", "in"), preset: null,
   colors: 8, keepBg: false, fillInside: false, skip: [], skipped: [], cloth: "#8fa9c4",
   hoop: "auto", own: store.get("own", [200, 200]), rack: store.get("rack", Array(15).fill(null)), needles: {},
   info: null, path: null, dst: null, n: 0, reach: 0, extra: new Set(), stale: false, closeUp: false,
@@ -35,7 +35,7 @@ const waiting = new Map();
 const worker = new Worker("worker.js", { type: "module" });
 worker.onmessage = ({ data: m }) => {
   if (m.type === "boot") { if (!ready) busy(m.text); return; }
-  if (m.type === "ready") { ready = true; if (!waiting.size) busy(""); else busy("Stitching…"); return; }
+  if (m.type === "ready") { ready = true; if (!waiting.size) busy(""); else busy(working()); return; }
   if (m.type === "dead") { dead = true; busy(`The stitch engine did not load. Check the internet connection and reload the page. (${m.text})`, true); return; }
   const w = waiting.get(m.id); waiting.delete(m.id);
   if (m.detail) console.error(m.detail);
@@ -46,9 +46,10 @@ function engine(options) {
   return new Promise((ok, no) => { const id = ++seq; waiting.set(id, { ok, no }); worker.postMessage({ id, bytes: S.bytes, options }); });
 }
 function busy(text, bad = false) { $("busy").textContent = text; $("busy").classList.toggle("bad", bad); }
-const options = (o = {}) => ({ width: S.width, height: S.height, colors: S.colors, keepBg: S.keepBg, fillInside: S.fillInside, item: S.item, skip: S.skip, name: S.name, ...o });
+const options = (o = {}) => ({ width: S.width, height: S.height, colors: S.colors, keepBg: S.keepBg, fillInside: S.fillInside, item: S.item, skip: S.skip, name: S.name, pet: S.pet, trace: S.trace, eyes: S.eyes, ...o });
+const working = () => S.pet ? "Laying down the fur. This can take up to half a minute." : "Stitching…";
 
-let timer;
+let timer, asked = 0;
 function restitch(delay = 60) {
   S.stale = true; $("save").disabled = true;
   clearTimeout(timer); timer = setTimeout(run, delay);
@@ -56,7 +57,7 @@ function restitch(delay = 60) {
 async function run() {
   if (!S.bytes || dead) return;
   const mine = ++latest;
-  if (ready) busy("Stitching…");
+  if (ready) busy(working());
   try {
     const r = await engine(options());
     if (mine !== latest) return;
@@ -74,6 +75,7 @@ function take(r, sample = false) {
 
 /* ---------- picture in ---------- */
 async function openPicture(file) {
+  asked++;
   try {
     const url = URL.createObjectURL(file);
     const img = new Image(); img.src = url;
@@ -86,9 +88,11 @@ async function openPicture(file) {
     const blob = await new Promise((r) => c.toBlob(r, "image/png"));
     S.bytes = new Uint8Array(await blob.arrayBuffer());
     S.name = file.name.replace(/\.[^.]+$/, "") || "design";
-    S.skip = []; S.skipped = []; S.needles = {};
+    S.skip = []; S.skipped = []; S.needles = {}; S.example = null; S.trace = null; S.eyes = [];
+    const again = S.pet; if (again) usePet(false);
     $("thumb").src = url; $("picName").textContent = file.name; $("picHint").textContent = matchMedia("(pointer: coarse)").matches ? "Tap to change it" : "Click to change it";
-    restitch(0); render();
+    if (!again) { restitch(0); return render(); }
+    latest++; S.stale = true; $("save").disabled = true; busy(""); await openTracer(true);
   } catch { busy("This browser cannot open that file. Save the picture as a PNG or JPG and try again.", true); }
 }
 $("pick").onclick = () => $("file").click();
@@ -99,6 +103,82 @@ addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; $("drop").h
 addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => { e.preventDefault(); depth = 0; $("drop").hidden = true; const f = e.dataTransfer.files[0]; if (f) openPicture(f); });
 addEventListener("paste", (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) openPicture(f); });
+
+/* ---------- pet photos: outline the head, tap the eyes ---------- */
+const T = { img: null, step: 1, pts: [], eyes: [], r: 0, down: false, k: 1 }, tc = $("trCv"), tx = tc.getContext("2d");
+function usePet(on) { S.pet = on; S.colors = on ? 9 : 8; S.skip = []; S.needles = {}; }
+async function openTracer(fresh = false) {
+  const url = URL.createObjectURL(new Blob([S.bytes], { type: "image/png" }));
+  const img = new Image(); img.src = url; await img.decode(); URL.revokeObjectURL(url);
+  const whole = S.example === "fur" && !S.trace;
+  Object.assign(T, { img, pts: S.trace ? S.trace.map((p) => [...p]) : whole ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [], eyes: S.eyes.map((e) => [...e]), down: false, fresh });
+  $("tracer").returnValue = ""; $("tracer").showModal(); trStep(1);
+}
+function trStep(n) {
+  T.step = n;
+  const touch = matchMedia("(pointer: coarse)").matches;
+  $("trTitle").textContent = n === 1 ? "Draw around the head" : `${touch ? "Tap" : "Click"} each eye`;
+  $("trHelp").textContent = n === 1 ? "One loop, close to the fur. The edge gets tidied up for you." : "Hit the middle, then match the ring to the colored part of the eye. Do it again on an eye to remove it.";
+  $("trNext").textContent = n === 1 ? "Next: eyes" : "Stitch it";
+  $("trRedo").textContent = n === 1 ? "Start over" : "Back";
+  $("trWhole").hidden = n !== 1; $("trSizeL").hidden = n !== 2;
+  if (n === 2) {
+    const xs = T.pts.map((p) => p[0]), w = Math.max(...xs) - Math.min(...xs);
+    T.r = T.eyes[0]?.[2] || Math.max(.008, w * .035); $("trSize").value = T.r;
+  }
+  trFit();
+}
+function trFit() {
+  if (!$("tracer").open || !T.img) return;
+  const box = $("trPic"), r = Math.min(2, devicePixelRatio || 1), k = Math.min(box.clientWidth / T.img.naturalWidth, box.clientHeight / T.img.naturalHeight);
+  const w = T.img.naturalWidth * k, h = T.img.naturalHeight * k;
+  tc.style.width = w + "px"; tc.style.height = h + "px"; tc.width = w * r; tc.height = h * r; T.k = r; trDraw();
+}
+function trDraw() {
+  const W = tc.width, H = tc.height;
+  tx.clearRect(0, 0, W, H); tx.fillStyle = "#fff"; tx.fillRect(0, 0, W, H); tx.drawImage(T.img, 0, 0, W, H);
+  if (T.pts.length > 1) {
+    const path = () => { T.pts.forEach(([x, y], i) => i ? tx.lineTo(x * W, y * H) : tx.moveTo(x * W, y * H)); };
+    if (!T.down) { tx.beginPath(); tx.rect(0, 0, W, H); path(); tx.closePath(); tx.fillStyle = "#101b2d99"; tx.fill("evenodd"); }
+    tx.beginPath(); path(); if (!T.down) tx.closePath();
+    tx.lineJoin = tx.lineCap = "round";
+    for (const [w, c] of [[6, "#fff"], [3, "#1f5fbf"]]) { tx.lineWidth = w * T.k; tx.strokeStyle = c; tx.stroke(); }
+  }
+  if (T.step === 2) for (const [x, y, r] of T.eyes) for (const [w, c] of [[5, "#fff"], [2.5, "#1f5fbf"]]) { tx.beginPath(); tx.arc(x * W, y * H, r * W, 0, 7); tx.lineWidth = w * T.k; tx.strokeStyle = c; tx.stroke(); }
+  $("trNext").disabled = T.step === 1 && !trOk();
+}
+function trOk() {
+  let a = 0; T.pts.forEach(([x, y], i) => { const [u, v] = T.pts[(i + 1) % T.pts.length]; a += x * v - u * y; });
+  return T.pts.length > 3 && Math.abs(a / 2) > .01;
+}
+const trAt = (e) => { const b = tc.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height].map((v) => Math.min(1, Math.max(0, v))); };
+tc.onpointerdown = (e) => {
+  e.preventDefault(); const p = trAt(e);
+  if (T.step === 1) { tc.setPointerCapture(e.pointerId); T.down = true; T.pts = [p]; }
+  else {
+    const near = T.eyes.findIndex(([x, y, r]) => Math.hypot((x - p[0]) * tc.width, (y - p[1]) * tc.height) < Math.max(r * tc.width, 14 * T.k));
+    near >= 0 ? T.eyes.splice(near, 1) : T.eyes.length < 4 && T.eyes.push([...p, T.r]);
+  }
+  trDraw();
+};
+tc.onpointermove = (e) => { if (!T.down) return; const p = trAt(e), q = T.pts.at(-1); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > .004) { T.pts.push(p); trDraw(); } };
+tc.onpointerup = tc.onpointercancel = () => { if (T.down) { T.down = false; trDraw(); } };
+$("trSize").oninput = (e) => { T.r = +e.target.value; for (const q of T.eyes) q[2] = T.r; trDraw(); };
+$("trRedo").onclick = () => { if (T.step === 2) return trStep(1); T.pts = []; trDraw(); };
+$("trWhole").onclick = () => { T.pts = [[0, 0], [1, 0], [1, 1], [0, 1]]; trStep(2); };
+$("trCancel").onclick = () => $("tracer").close("cancel");
+$("trNext").onclick = () => {
+  if (T.step === 1) return trStep(2);
+  $("tracer").close("done"); if (!S.pet) usePet(true);
+  S.trace = T.pts; S.eyes = T.eyes; restitch(0); render();
+};
+$("tracer").onclose = () => { if ($("tracer").returnValue !== "done" && T.fresh) restitch(0); render(); };
+addEventListener("resize", trFit);
+for (const b of $("styles").children) b.onclick = () => {
+  if (b.dataset.pet === "1") { if (!S.pet && S.bytes) openTracer(); }
+  else if (S.pet) { usePet(false); restitch(0); render(); }
+};
+$("retrace").onclick = () => openTracer();
 
 /* ---------- hoop ---------- */
 function fits([, w, h, round], scale = 1) {
@@ -135,9 +215,11 @@ function colorName(hex) {
 }
 /** Needle for each layer: her choice, then a close match on the machine, then the next empty needle. */
 function needles() {
-  const used = new Set(), out = [];
+  const used = new Set(), out = S.info.layers.map(() => 0);
+  const first = S.info.layers.map((l) => S.info.layers.findIndex((q) => q.color === l.color));   // a color that comes back keeps its needle
   S.info.layers.forEach((l, i) => {
-    let n = S.needles[l.color], match = false;
+    if (first[i] < i) return;
+    let n = S.needles[l.color];
     if (!n) {
       const c = S.rack.map((r, j) => [r ? far(r, l.color) : 1e9, j + 1]).filter(([, j]) => !used.has(j)).sort((a, b) => a[0] - b[0])[0];
       if (c && c[0] < 18) n = c[1];
@@ -145,6 +227,7 @@ function needles() {
     out[i] = n || 0; if (n) used.add(n);
   });
   out.forEach((n, i) => {
+    if (first[i] < i) { out[i] = out[first[i]]; return; }
     if (n) return;
     let j = S.rack.findIndex((r, k) => !r && !used.has(k + 1)) + 1;
     if (!j) for (j = 1; j < 15 && used.has(j); j++);
@@ -240,11 +323,11 @@ function setPreset(p) { S.preset = p[0]; S.width = p[1] * IN; S.height = p[2] * 
 function setWidth(mm) { S.preset = null; S.width = mm; S.height = null; restitch(); render(); }
 $("width").onchange = (e) => { const v = +e.target.value; if (v > 0) setWidth(S.unit === "in" ? v * IN : v); else render(); };
 $("unit").value = S.unit; $("unit").onchange = (e) => { S.unit = e.target.value; store.set("unit", S.unit); $("width").step = S.unit === "in" ? .25 : 1; render(); };
-$("colors").onchange = (e) => { S.colors = Math.min(15, Math.max(1, Math.round(+e.target.value) || 8)); restitch(); render(); };
+$("colors").onchange = (e) => { S.colors = Math.min(15, Math.max(1, Math.round(+e.target.value) || (S.pet ? 9 : 8))); restitch(); render(); };
 for (const id of ["keepBg", "fillInside"]) $(id).onchange = (e) => { S[id] = e.target.checked; restitch(); };
 
 const presets = () => S.item ? ITEMS[S.item][2] : ANY;
-function applyFix(f) { if (f.width) setWidth(f.width); if (f.fillInside) { S.fillInside = true; restitch(); render(); } }
+function applyFix(f) { if (f.width) setWidth(f.width); if (f.fillInside) { S.fillInside = true; restitch(); render(); } if (f.pet || f.trace) openTracer(); }
 const allWarnings = () => S.info ? [hoopWarning(), ...S.info.warnings].filter(Boolean) : [];
 const minutes = () => Math.max(1, Math.round((S.info.stitches / 700) + S.info.trims * .1 + S.info.layers.length * .2));
 
@@ -256,6 +339,9 @@ function render() {
     const b = el("button", { onclick: () => setPreset(p) }, p[0], el("small", { textContent: `fits ${show(p[1] * IN)} × ${show(p[2] * IN)}` }));
     b.setAttribute("aria-pressed", S.preset === p[0]); return b;
   }));
+  for (const b of $("styles").children) b.setAttribute("aria-pressed", (b.dataset.pet === "1") === S.pet);
+  for (const b of $("examples").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.ex === S.example);
+  $("retrace").hidden = !S.pet; $("artOnly").hidden = S.pet;
   $("ownHoop").hidden = S.hoop !== "own";
   $("colors").value = S.colors; $("fillInside").checked = S.fillInside; $("keepBg").checked = S.keepBg;
   const extras = presets().filter((p) => p[0] !== S.preset);
@@ -292,7 +378,7 @@ function render() {
     const any = S.rack.some(Boolean);
     return el("li", {}, el("i", { style: `background-color:${l.color}` }),
       el("span", {}, colorName(l.color), el("small", { className: any && !nd[i].loaded ? "need" : "", textContent: any ? (nd[i].loaded ? "On the machine" : "Load this thread") : `${l.stitches.toLocaleString()} stitches` })),
-      sel, I.layers.length > 1 ? el("button", { className: "link", textContent: "Leave out", onclick: () => { S.skip.push(l.color); restitch(); render(); } }) : "");
+      sel, I.layers.length > 1 && !(S.pet && i >= S.colors) && I.layers.findIndex((q) => q.color === l.color) === i ? el("button", { className: "link", textContent: "Leave out", onclick: () => { S.skip.push(l.color); restitch(); render(); } }) : "");
   }), ...(S.skip.length ? [el("li", {}, el("i", { style: `background-color:${S.skip.at(-1)}` }), `${S.skip.length} left out`, "", el("button", { className: "link", textContent: "Put back", onclick: () => { S.skip = []; restitch(); render(); } }))] : []));
   paint();
 }
@@ -353,14 +439,27 @@ $("print").onclick = () => {
 };
 
 /* ---------- start ---------- */
-if (matchMedia("(pointer: coarse)").matches) $("picHint").textContent = "Tap to choose your own";
+const chooseHint = matchMedia("(pointer: coarse)").matches ? "Tap to choose your own" : "Click to choose your own, or drop one anywhere";
+$("picHint").textContent = chooseHint;
 render();
 const un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-Promise.all([fetch("sample.json").then((r) => r.json()), fetch("sample.png").then((r) => r.arrayBuffer())]).then(([j, png]) => {
-  if (S.bytes) return;
-  S.bytes = new Uint8Array(png);
-  if (latest || S.stale) return restitch(0);
-  take({ info: j.info, path: un64(j.path).buffer, dst: un64(j.dst) }, true);
-  if (!still) { at = 0; play(5); }
-});
+const EXAMPLES = { simple: ["Simple Daisy", "simple-daisy", "sample"], fur: ["Detailed Daisy", "detailed-daisy", "daisy-fur"] };
+async function example(id, first) {
+  const [title, name, file] = EXAMPLES[id], mine = ++asked;
+  try {
+    const [j, png] = await Promise.all([fetch(file + ".json").then((r) => r.json()), fetch(file + ".png").then((r) => r.arrayBuffer())]);
+    if (mine !== asked || (first && S.bytes)) return;
+    const touched = first && (latest || S.stale);
+    S.bytes = new Uint8Array(png); S.name = name; S.example = id;
+    usePet(id === "fur"); S.trace = null; S.eyes = j.eyes || [];
+    $("thumb").src = file + ".png"; $("picName").textContent = title; $("picHint").textContent = chooseHint;
+    if (touched) return restitch(0);
+    clearTimeout(timer); latest++;       // drop anything still being stitched
+    Object.assign(S, { item: null, preset: null, width: 127, height: null, keepBg: false, fillInside: false }); S.extra.clear(); busy(ready || dead ? "" : $("busy").textContent);
+    take({ info: j.info, path: un64(j.path).buffer, dst: un64(j.dst) }, true);
+    if (!still) { at = 0; play(5); }
+  } catch { if (!first) busy("That example did not load. Check the internet connection and try again.", true); }
+}
+for (const b of $("examples").querySelectorAll("button")) b.onclick = () => example(b.dataset.ex);
+example("simple", true);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
