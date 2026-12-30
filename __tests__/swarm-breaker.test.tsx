@@ -2,14 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import { render, screen } from '@testing-library/react';
 import SwarmBreakerPage, { metadata } from '@/app/games/swarm-breaker/page';
-import { AGENTS, TOOLS, PERSONAL, GAMES } from '@/lib/projects';
+import { GAMES } from '@/lib/projects';
 
 jest.mock('next/navigation', () => ({ usePathname: () => '/games/swarm-breaker' }));
-
-/*
- * The page builds and deploys, but until Wes publishes it nothing may
- * link to it or show it (docs/superpowers/specs/2026-12-30-swarm-breaker-page-design.md). When he does, the "held until it is published" block goes.
- */
 
 const ROOT = process.cwd();
 const SLUG = 'swarm-breaker';
@@ -89,18 +84,10 @@ test('the page stays out of search, has its own card and is not in the sitemap',
   expect(fs.readFileSync(path.join(ROOT, 'public/sitemap.xml'), 'utf8')).not.toMatch(/\/games/);
 });
 
-describe('held until it is published', () => {
-  test('it is in no list the homepage reads', () => {
-    expect([...AGENTS, ...TOOLS, ...PERSONAL, ...GAMES].filter((p) => /swarm.?breaker/i.test(JSON.stringify(p)))).toEqual([]);
-  });
-
-  test('nothing else in the app, lib/ or public/ mentions it', () => {
-    const walk = (dir: string): string[] =>
-      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
-    const own = [path.join(ROOT, 'app/games', SLUG), path.join(ROOT, 'public/games', SLUG)];
-    const text = /\.(tsx?|jsx?|mjs|html?|xml|txt|json|md|svg|webmanifest)$/i;
-    const files = ['app', 'lib', 'public'].flatMap((d) => walk(path.join(ROOT, d))).filter((f) => text.test(f) && !own.some((o) => f.startsWith(o + path.sep)));
-    expect(files).toContain(path.join(ROOT, 'public/sitemap.xml'));
-    expect(files.filter((f) => /swarm.?breaker/i.test(fs.readFileSync(f, 'utf8')))).toEqual([]);
-  });
+test('the homepage’s Gaming list links to it, with its picture and trailer', () => {
+  const p = GAMES.find((g) => g.key === 'swarm')!;
+  expect(p.href).toBe(`/games/${SLUG}`);
+  expect(inPublic(p.image!)).toBe(true);
+  expect(inPublic(p.trailer!.src)).toBe(true);
+  expect(inPublic(p.trailer!.poster)).toBe(true);
 });

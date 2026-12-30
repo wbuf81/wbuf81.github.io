@@ -1,4 +1,6 @@
-# Swarm Breaker: Bard Edition, the game page (`/games/swarm-breaker`), held until Wes publishes it
+# Swarm Breaker: Bard Edition, the game page (`/games/swarm-breaker`)
+
+Published 30 Dec 2026 with a tile in the Gaming list (Wes: "publish it all yes"); the Latest card and highlights row were left as they were.
 
 30 Dec 2026. Wes: "make me a page on my website … like my dash christmas game page and my conair page and my fridays with dad
 page about the game, all the art, and also make a 60second trailer video". Built like Cresty Dash's page.

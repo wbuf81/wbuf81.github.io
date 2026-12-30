@@ -259,13 +259,12 @@ describe('published on the homepage', () => {
     expect(inPublic(ENTRY.trailer!.poster)).toBe(true);
   });
 
-  test('it is the first game and the Latest card at the head of the highlights row', () => {
-    expect(GAMES[0].key).toBe('fridays');
+  test('it is a game and the Latest card at the head of the highlights row', () => {
     expect(homeProjects().find((p) => p.key === 'fridays')!.category).toBe('games');
     expect(highlights()[0]).toMatchObject({ latest: true });
     expect(highlights()[0].project.key).toBe('fridays');
     expect(LATEST).toBe('fridays');
-    expect(filterItems().find((f) => f.id === 'games')!.count).toBe(4);
+    expect(filterItems().find((f) => f.id === 'games')!.count).toBe(5);
   });
 
   test('the rendered homepage links to it from the highlights row and from its tile', () => {

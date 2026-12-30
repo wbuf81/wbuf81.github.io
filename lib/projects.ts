@@ -289,6 +289,16 @@ export const PERSONAL: Project[] = [
  */
 export const GAMES: Project[] = [
   {
+    key: 'swarm', added: '2026-12-30', name: 'Swarm Breaker', kind: 'Game Boy Color · C', fit: 'shot', badge: 'Private build',
+    image: '/projects/swarm-breaker.png',
+    alt: 'The Swarm Breaker: Bard Edition title screen: soldiers on a wall watching a swarm come down a road at sunset',
+    subtitle: 'A tower defense game starring my family and our dog',
+    description: 'We land on a quiet planet, Daisy starts to growl, and the ground opens up. Ten maps, four towers, a storm on the B button, and a manga-style opening with all five of us in it, on a Game Boy Color cartridge.',
+    href: '/games/swarm-breaker',
+    cta: 'About the game →',
+    trailer: { src: '/games/swarm-breaker/trailer.mp4', poster: '/games/swarm-breaker/poster.png', label: 'Swarm Breaker trailer', width: 960, height: 864 },
+  },
+  {
     key: 'fridays', added: '2026-12-25', name: 'Fridays with Dad', kind: 'Game Boy Color · C', fit: 'shot', badge: 'Private build',
     image: '/projects/fridays-with-dad.png',
     alt: 'The Fridays with Dad title screen on the Game Boy Color: the logo and the duck over one of our real 2025 scorecards, with portraits of Dad and me',

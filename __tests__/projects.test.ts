@@ -51,9 +51,10 @@ test('private repos have no link, open ones link to GitHub, live ones to a page 
 });
 
 test('games: newest first, each with its page and its own link text', () => {
-  expect(GAMES.map((g) => g.key)).toEqual(['fridays', 'conair']);
-  expect(GAMES[0]).toMatchObject({ name: 'Fridays with Dad', badge: 'Private build', href: '/games/fridays-with-dad', cta: 'About the game →' });
-  expect(GAMES[1]).toMatchObject({ name: 'CON AIR', badge: 'Private build', href: '/games/con-air', cta: 'About the game →' });
+  expect(GAMES.map((g) => g.key)).toEqual(['swarm', 'fridays', 'conair']);
+  expect(GAMES[0]).toMatchObject({ name: 'Swarm Breaker', badge: 'Private build', href: '/games/swarm-breaker', cta: 'About the game →' });
+  expect(GAMES[1]).toMatchObject({ name: 'Fridays with Dad', badge: 'Private build', href: '/games/fridays-with-dad', cta: 'About the game →' });
+  expect(GAMES[2]).toMatchObject({ name: 'CON AIR', badge: 'Private build', href: '/games/con-air', cta: 'About the game →' });
   for (const g of GAMES) {
     expect(g.chips).toBeUndefined();
     expect(g.chipsLabel).toBeUndefined();
@@ -78,7 +79,7 @@ test('the highlights row: Fridays with Dad (latest), Photo Frame Dashboard, Back
   expect(keys('mac')).toEqual(['backgrounds', 'tidemark', 'tesla', 'daisy']);
   expect(keys('electronics')).toEqual(['frame', 'knobdeck', 'neo', 'aac', 'spotify']);
   expect(keys('web')).toEqual(['office']);
-  expect(keys('games')).toEqual(['fridays', 'conair', 'snes', 'gbforge']);
+  expect(keys('games')).toEqual(['swarm', 'fridays', 'conair', 'snes', 'gbforge']);
   expect([...GROUPS]).toEqual(['Mac apps', 'Omarchy Linux', 'Electronics', 'Web']);
   expect(personal('snes')).toMatchObject({ badge: 'Live on this site', href: '/videogames/snes-history' });
   expect(() => personal('nope')).toThrow();
@@ -138,7 +139,7 @@ test('tilt and tape go by position in the one newest-first list', () => {
 });
 
 test('counts for the strip, in words', () => {
-  expect(buildCounts()).toEqual({ work: 10, home: 17 });
+  expect(buildCounts()).toEqual({ work: 10, home: 18 });
   expect(spelled(17)).toBe('seventeen');
   expect(spelled(9)).toBe('nine');
   expect(spelled(20)).toBe('twenty');
@@ -146,13 +147,13 @@ test('counts for the strip, in words', () => {
 });
 
 // Wes, 24 Nov 2026: within each section the newest added shows first.
-test('every project has a real added date, none after 25 Dec 2026', () => {
+test('every project has a real added date, none after 30 Dec 2026', () => {
   for (const p of all) {
     expect(p.added).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const d = new Date(`${p.added}T00:00:00Z`);
     expect(Number.isNaN(d.getTime())).toBe(false);
     expect(d.toISOString().slice(0, 10)).toBe(p.added);
-    expect(p.added <= '2026-12-25').toBe(true);
+    expect(p.added <= '2026-12-30').toBe(true);
   }
 });
 
@@ -170,7 +171,7 @@ test('newestFirst sorts by added, ties keeping their order', () => {
 // Wes, 24 Nov 2026: one grid, newest first across everything; ties go work, then personal in PERSONAL's order, then games.
 test('the homepage list is every project, newest first, ties in the documented order', () => {
   expect(homeProjects().map((p) => p.name)).toEqual([
-    'Backgrounds', 'Fridays with Dad', 'Photo Frame Dashboard', 'CON AIR', 'My Office in 3D', 'WINNIE', 'Tidemark', 'Mac Tesla Tracker', 'SNES History',
+    'Swarm Breaker', 'Backgrounds', 'Fridays with Dad', 'Photo Frame Dashboard', 'CON AIR', 'My Office in 3D', 'WINNIE', 'Tidemark', 'Mac Tesla Tracker', 'SNES History',
     'LUCY', 'WBDB', 'OmaFinance', 'Idle Screen Counter', 'BEASLEY', 'Knobdeck', 'Stream Deck Neo Takeover',
     'Personal AAC Device', 'M5 Spotify Deck', 'Daisy Status Bar', 'GBForge Tetris', 'Omarchy Workspace Labels',
     'MAISIE', 'SNOOP', 'RHINO', 'PABSTY', 'OSCAR', 'SMORES',

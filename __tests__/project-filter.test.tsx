@@ -48,9 +48,9 @@ test('a labelled group, not a nav: All and the six categories, each with its cou
   expect(band()).not.toHaveTextContent('▸');
   expect(buttons().map((b) => b.querySelector('.pf-l')!.textContent)).toEqual(['All', 'Work', 'Gaming', 'Mac apps', 'Linux', 'Electronics', 'Web']);
   expect(buttons().map((b) => b.querySelector('.pf-i')?.textContent ?? null)).toEqual([null, '🤖', '🎮', '💻', '🐧', '🔌', '🌐']);
-  expect(buttons().map((b) => b.querySelector('.pf-n')!.textContent)).toEqual(['27', '10', '4', '4', '3', '5', '1']);
+  expect(buttons().map((b) => b.querySelector('.pf-n')!.textContent)).toEqual(['28', '10', '5', '4', '3', '5', '1']);
   expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([
-    'All, 27 projects', 'Work, 10 projects', 'Gaming, 4 projects', 'Mac apps, 4 projects', 'Omarchy Linux, 3 projects',
+    'All, 28 projects', 'Work, 10 projects', 'Gaming, 5 projects', 'Mac apps, 4 projects', 'Omarchy Linux, 3 projects',
     'Electronics, 5 projects', 'Web, 1 project',
   ]);
   expect(pressed().map((b) => b.querySelector('.pf-l')!.textContent)).toEqual(['All']);
@@ -58,7 +58,7 @@ test('a labelled group, not a nav: All and the six categories, each with its cou
 
 test('a press shows only that category, newest first, with its note; All leaves out the highlights again', () => {
   const c = show();
-  expect(shown(c)).toHaveLength(24);
+  expect(shown(c)).toHaveLength(25);
 
   press('Work');
   expect(shown(c)).toEqual(['WINNIE', 'LUCY', 'WBDB', 'BEASLEY', 'MAISIE', 'SNOOP', 'RHINO', 'PABSTY', 'OSCAR', 'SMORES']);
@@ -77,7 +77,7 @@ test('a press shows only that category, newest first, with its note; All leaves 
   expect(pressed()).toHaveLength(1);
 
   press('Gaming');
-  expect(shown(c)).toEqual(['Fridays with Dad', 'CON AIR', 'SNES History', 'GBForge Tetris']);
+  expect(shown(c)).toEqual(['Swarm Breaker', 'Fridays with Dad', 'CON AIR', 'SNES History', 'GBForge Tetris']);
   expect(note(c)).toBe(
     'Private builds for friends, so there is nothing to download. Each one has a page on how it plays and how it was built.',
   );
@@ -95,7 +95,7 @@ test('a press shows only that category, newest first, with its note; All leaves 
   expect(shown(c)).toEqual(['My Office in 3D']);
 
   press('All');
-  expect(shown(c)).toHaveLength(24);
+  expect(shown(c)).toHaveLength(25);
   expect(shown(c)).not.toContain('Backgrounds');
   expect(note(c)).toBeNull();
   expect(pressed().map((b) => b.querySelector('.pf-l')!.textContent)).toEqual(['All']);
@@ -153,14 +153,14 @@ test('the address: a press writes it in place, All clears it', () => {
 
 test.each([
   ['#work', 'Work', 10],
-  ['#games', 'Gaming', 4],
+  ['#games', 'Gaming', 5],
   ['#mac', 'Mac apps', 4],
   ['#linux', 'Linux', 3],
   ['#electronics', 'Electronics', 5],
   ['#web', 'Web', 1],
-  ['#projects', 'All', 24],
-  ['#connect', 'All', 24],
-  ['', 'All', 24],
+  ['#projects', 'All', 25],
+  ['#connect', 'All', 25],
+  ['', 'All', 25],
 ])('arriving at %s presses %s', (hash, label, count) => {
   window.history.replaceState(null, '', `/${hash}`);
   const c = show();
@@ -180,7 +180,7 @@ test('a hash change applies the filter again; another hash leaves it as it is', 
   go('#connect');
   expect(shown(c)).toEqual(['Backgrounds', 'Tidemark', 'Mac Tesla Tracker', 'Daisy Status Bar']);
   go('#projects');
-  expect(shown(c)).toHaveLength(24);
+  expect(shown(c)).toHaveLength(25);
 });
 
 test('the filters read from the address', () => {
@@ -262,7 +262,7 @@ describe('the slim bar', () => {
     const games = buttons(slim()).find((b) => b.dataset.id === 'games')!;
     games.focus();
     fireEvent.click(games);
-    expect(shown(c)).toEqual(['Fridays with Dad', 'CON AIR', 'SNES History', 'GBForge Tetris']);
+    expect(shown(c)).toEqual(['Swarm Breaker', 'Fridays with Dad', 'CON AIR', 'SNES History', 'GBForge Tetris']);
     expect(document.activeElement).toBe(games);
     expect(window.location.hash).toBe('#games');
   });
@@ -333,7 +333,7 @@ describe('the trailer in the grid', () => {
 
   test('stops, muted, when its tile is filtered out', () => {
     const c = show();
-    const video = c.querySelector<HTMLVideoElement>('article.tile video')!;
+    const video = [...c.querySelectorAll<HTMLElement>('article.tile')].find((t) => t.querySelector('h3')!.textContent === 'Fridays with Dad')!.querySelector('video')!;
     // Under All, Fridays with Dad is in the highlights row above, so its tile is out of the grid.
     expect(video.closest('article')!.hidden).toBe(true);
     press('Gaming');

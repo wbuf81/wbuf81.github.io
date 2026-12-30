@@ -214,7 +214,7 @@ test('the /videogames hub keeps its featured block as it was', () => {
 });
 
 const ORDER = [
-  'Backgrounds', 'Fridays with Dad', 'Photo Frame Dashboard', 'CON AIR', 'My Office in 3D', 'WINNIE', 'Tidemark', 'Mac Tesla Tracker', 'SNES History',
+  'Swarm Breaker', 'Backgrounds', 'Fridays with Dad', 'Photo Frame Dashboard', 'CON AIR', 'My Office in 3D', 'WINNIE', 'Tidemark', 'Mac Tesla Tracker', 'SNES History',
   'LUCY', 'WBDB', 'OmaFinance', 'Idle Screen Counter', 'BEASLEY', 'Knobdeck', 'Stream Deck Neo Takeover',
   'Personal AAC Device', 'M5 Spotify Deck', 'Daisy Status Bar', 'GBForge Tetris', 'Omarchy Workspace Labels',
   'MAISIE', 'SNOOP', 'RHINO', 'PABSTY', 'OSCAR', 'SMORES',
@@ -253,15 +253,15 @@ test('the homepage in order: highlights, the Explore projects heading and chips,
   expect(screen.getAllByRole('group', { name: 'Explore projects' })).toHaveLength(1);
 });
 
-test('the server renders All: 24 tiles showing, the three highlights left out, no note, newest first', () => {
+test('the server renders All: 25 tiles showing, the three highlights left out, no note, newest first', () => {
   const { container } = home();
   const tiles = [...container.querySelectorAll<HTMLElement>('.pf-list article.tile')];
   expect(tiles.map((t) => t.querySelector('h3')!.textContent)).toEqual(ORDER);
   const shown = tiles.filter((t) => !t.hidden).map((t) => t.querySelector('h3')!.textContent);
-  expect(shown).toHaveLength(24);
+  expect(shown).toHaveLength(25);
   expect(shown).toEqual(ORDER.filter((n) => !HIGHLIGHTED.includes(n)));
   expect(container.querySelector('.pf-note')).toBeNull();
-  expect(screen.getByRole('button', { name: /^All, 27 projects$/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: /^All, 28 projects$/ })).toHaveAttribute('aria-pressed', 'true');
   // Each project shows once: the three highlights are in the row above.
   const list = screen.getByRole('region', { name: 'Explore projects' });
   for (const name of HIGHLIGHTED) {
@@ -294,9 +294,9 @@ test('no section headings for the categories, and every tile carries its categor
   expect(label('My Office in 3D')).toBe('Web');
 });
 
-test('the photo frame links to its write-up; the games keep their trailers; the strip counts seventeen at home', () => {
+test('the photo frame links to its write-up; the games keep their trailers; the strip counts eighteen at home', () => {
   const { container } = home();
-  expect(screen.getByText('Ten builds at work, seventeen at home')).toBeInTheDocument();
+  expect(screen.getByText('Ten builds at work, eighteen at home')).toBeInTheDocument();
   const list = container.querySelector<HTMLElement>('.pf-list')!;
   const tile = (name: string) => [...list.querySelectorAll<HTMLElement>('article.tile')].find((t) => t.querySelector('h3')!.textContent === name)!;
   const frame = tile('Photo Frame Dashboard');
